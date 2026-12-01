@@ -41,6 +41,31 @@ typedef enum
 }
 ViewerKind;
 
+/* Defined separately to not confuse compiler with switch cases. */
+enum
+{
+	EI_PRESENT_FLAG = 0x8000 /* The command/handler is present and can be used. */
+};
+/* A combination of a kind of a command/handler and whether it's present.  Only
+ * the EI_PRESENT_FLAG is a meaningful bit field, the rest are merely organized
+ * to not clash. */
+typedef enum
+{
+	/* An executable somewhere in $PATH. */
+	EI_PATH_NO     = 0x0020,                   /* Not found in $PATH. */
+	EI_PATH_YES    = 0x0020 | EI_PRESENT_FLAG, /* Found in $PATH. */
+	EI_PATH_SHOULD = 0x0021 | EI_PRESENT_FLAG, /* Assumed to exist in $PATH or,
+	                                              possibly, a shell builtin. */
+
+	/* A builtin of a shell, which may not have an executable counterpart. */
+	EI_SHELL_YES = 0x0040 | EI_PRESENT_FLAG, /* Recognized as a shell builtin. */
+
+	/* A handler provided by a plugin. */
+	EI_LUA_NO  = 0x0080,                   /* A non-existent Lua handler. */
+	EI_LUA_YES = 0x0080 | EI_PRESENT_FLAG, /* An existing Lua handler. */
+}
+ExistsIn;
+
 typedef struct
 {
 	char *command;
@@ -81,9 +106,10 @@ typedef struct
 }
 assoc_list_t;
 
-/* Prototype for external function that checks existence of a command by its
- * name.  Should return non-zero if it exists and zero otherwise. */
-typedef int (*external_command_exists_t)(const char name[]);
+/* Prototype for an external function that checks existence of a command by its
+ * name.  Should return a value classifying the command and indicating its
+ * availability. */
+typedef ExistsIn (*external_command_exists_t)(const char name[]);
 
 /* Predefined fake builtin command. */
 extern const assoc_record_t NONE_PSEUDO_PROG;
@@ -101,9 +127,9 @@ extern assoc_list_t fileviewers;
  * function is not called, the module acts like all commands exist. */
 void ft_init(external_command_exists_t ece_func);
 
-/* Checks whether command exists from the point of view of this unit.  Returns
- * non-zero if so, otherwise zero is returned. */
-int ft_exists(const char cmd[]);
+/* Checks whether the command exists from the point of view of this unit.
+ * Returns a value classifying the command and indicating its availability. */
+ExistsIn ft_exists(const char cmd[]);
 
 /* Resets associations set by :filetype, :filextype and :fileviewer commands.
  * Also registers default file associations. */

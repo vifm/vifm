@@ -8,7 +8,7 @@
 #include "../../src/filetype.h"
 #include "../../src/utils/str.h"
 
-static int prog_exists(const char name[]);
+static ExistsIn prog_exists(const char name[]);
 
 TEST(find_program)
 {
@@ -23,10 +23,10 @@ TEST(find_program)
 	assert_string_equal("console prog", prog_cmd);
 }
 
-static int
+static ExistsIn
 prog_exists(const char name[])
 {
-	return stroscmp(name, "console") == 0;
+	return (stroscmp(name, "console") == 0 ? EI_PATH_YES : EI_PATH_NO);
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */

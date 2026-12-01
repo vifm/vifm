@@ -1547,12 +1547,13 @@ line_handler(const char line[], void *arg)
 	list->nitems = add_to_string_array(&list->items, list->nitems, line);
 }
 
-int
+ExistsIn
 rn_cmd_exists(const char cmd[])
 {
 	if(vlua_handler_cmd(curr_stats.vlua, cmd))
 	{
-		return vlua_handler_present(curr_stats.vlua, cmd);
+		return vlua_handler_present(curr_stats.vlua, cmd) ? EI_LUA_YES
+		                                                  : EI_LUA_NO;
 	}
 
 	if(curr_stats.shell_type == ST_CMD || curr_stats.shell_type == ST_YORI)
@@ -1560,17 +1561,17 @@ rn_cmd_exists(const char cmd[])
 		/* This is a builtin command. */
 		if(stroscmp(cmd, "start") == 0)
 		{
-			return 1;
+			return EI_SHELL_YES;
 		}
 	}
 
 	char path[PATH_MAX + 1];
 	if(rn_find_cmd(cmd, sizeof(path), path) == 0)
 	{
-		return executable_exists(path);
+		return (executable_exists(path) ? EI_PATH_YES : EI_PATH_NO);
 	}
 
-	return 0;
+	return EI_PATH_NO;
 }
 
 int

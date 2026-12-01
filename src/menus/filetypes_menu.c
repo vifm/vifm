@@ -42,7 +42,7 @@
 #include "menus.h"
 
 static const char * form_filetype_menu_entry(assoc_record_t prog,
-		int descr_width, int present);
+		int descr_width, int present, int xdg);
 static int execute_filetype_cb(view_t *view, menu_data_t *m);
 static KHandlerResponse filetypes_khandler(view_t *view, menu_data_t *m,
 		const wchar_t keys[]);
@@ -83,60 +83,43 @@ show_file_menu(view_t *view, int present_only, int background)
 
 	for(i = 0; i < ft.count; ++i)
 	{
-		const int present = ft_exists(ft.list[i].command);
-		if(present_only && !present)
+		const ExistsIn present = ft_exists(ft.list[i].command);
+		if(present_only && !(present & EI_PRESENT_FLAG))
 		{
 			continue;
 		}
 
 		(void)add_to_string_array(&m.data, m.len, ft.list[i].command);
-		const char *entry = form_filetype_menu_entry(ft.list[i], max_len, present);
+		const char *entry =
+			form_filetype_menu_entry(ft.list[i], max_len, present, /*xdg=*/0);
 		m.len = add_to_string_array(&m.items, m.len, entry);
 	}
-
-#ifdef ENABLE_DESKTOP_FILES
-	/* Always add empty line separator and handle the case when it's the only line
-	 * below. */
-	(void)add_to_string_array(&m.data, m.len, NONE_PSEUDO_PROG.command);
-	m.len = add_to_string_array(&m.items, m.len, "");
-#endif
 
 	ft_assoc_records_free(&ft);
 
 	for(i = 0; i < magic.count; ++i)
 	{
-		const int present = ft_exists(magic.list[i].command);
-		if(present_only && !present)
+		const ExistsIn present = ft_exists(magic.list[i].command);
+		if(present_only && !(present & EI_PRESENT_FLAG))
 		{
 			continue;
 		}
 
 		(void)add_to_string_array(&m.data, m.len, magic.list[i].command);
 		const char *entry =
-			form_filetype_menu_entry(magic.list[i], max_len, present);
+			form_filetype_menu_entry(magic.list[i], max_len, present, /*xdg=*/1);
 		m.len = add_to_string_array(&m.items, m.len, entry);
 	}
-
-#ifdef ENABLE_DESKTOP_FILES
-	/* There is nothing but the separator, drop it. */
-	if(m.len == 1)
-	{
-		free_string_array(m.items, m.len);
-		free_string_array(m.data, m.len);
-		m.items = NULL;
-		m.data = NULL;
-		m.len = 0;
-	}
-#endif
 
 	return menus_enter(&m, view);
 }
 
-/* Composes a single menu entry.  The present parameter is tri-state with a
- * negative value meaning "determine".  Returns pointer to a statically
- * allocated buffer. */
+/* Composes a single menu entry.  The present parameter takes values of ExistsIn
+ * with additional negative values meaning "determine".  Returns pointer to a
+ * statically allocated buffer. */
 static const char *
-form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
+form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present,
+		int xdg)
 {
 	static char result[PATH_MAX + 1];
 
@@ -144,7 +127,37 @@ form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
 	{
 		present = ft_exists(prog.command);
 	}
-	const char *found_msg = (present ? "[present] " : "          ");
+
+	/*
+	 * Describe where the command comes from and where it was found, if it's
+	 * present.  Possible values:
+	 *   vifm:path
+	 *   vifm:shell
+	 *   vifm:lua
+	 *   vifm:-
+	 *    xdg:path
+	 *    xdg:-
+	 */
+	const char *source = xdg ? "xdg" : "vifm";
+	const char *status = "bug";
+	switch((ExistsIn)present)
+	{
+		case EI_PATH_NO:
+		case EI_LUA_NO:
+			status = "-";
+			break;
+
+		case EI_PATH_YES:
+		case EI_PATH_SHOULD:
+			status = "path";
+			break;
+		case EI_SHELL_YES:
+			status = "shell";
+			break;
+		case EI_LUA_YES:
+			status = "lua";
+			break;
+	}
 
 	char descr[64];
 	descr[0] = '\0';
@@ -163,7 +176,8 @@ form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
 		snprintf(descr, sizeof(descr), format, prog.description);
 	}
 
-	snprintf(result, sizeof(result), "%s%s%s", found_msg, descr, prog.command);
+	snprintf(result, sizeof(result), "%4s:%-5s %s%s",
+			source, status, descr, prog.command);
 	return result;
 }
 
@@ -244,8 +258,8 @@ fill_menu_from_records(menu_data_t *m, const assoc_records_t *records)
 
 	for(i = 0; i < records->count; ++i)
 	{
-		const char *entry =
-			form_filetype_menu_entry(records->list[i], max_len, /*present=*/-1);
+		const char *entry = form_filetype_menu_entry(records->list[i], max_len,
+				/*present=*/-1, /*xdg=*/0);
 		m->len = add_to_string_array(&m->items, m->len, entry);
 	}
 }

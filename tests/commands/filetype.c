@@ -12,7 +12,7 @@
 #include "../../src/status.h"
 
 static void check_filetype(void);
-static int prog_exists(const char name[]);
+static ExistsIn prog_exists(const char name[]);
 static int has_mime_type_detection(void);
 
 SETUP()
@@ -160,10 +160,10 @@ check_filetype(void)
 	ft_assoc_records_free(&ft);
 }
 
-static int
+static ExistsIn
 prog_exists(const char name[])
 {
-	return 1;
+	return EI_PATH_YES;
 }
 
 static int

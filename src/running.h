@@ -21,6 +21,7 @@
 #define VIFM__RUNNING_H__
 
 #include "utils/utils.h"
+#include "filetype.h"
 #include "macros.h"
 
 /* Kinds of executable file treatment on file handling. */
@@ -101,9 +102,9 @@ int rn_for_lines(struct view_t *view, const char cmd[], char ***lines,
 		int *nlines, MacroFlags flags);
 
 /* Checks whether program with the given name is an executable that is present
- * in the $PATH environment variable or can be found by full path.  Returns
- * non-zero if so. */
-int rn_cmd_exists(const char cmd[]);
+ * in the $PATH environment variable or can be found by full path.  Returns a
+ * value classifying the command and indicating its availability. */
+ExistsIn rn_cmd_exists(const char cmd[]);
 
 /* Gets path to an executable expanding command name using $PATH if needed.
  * Might not include extension of a command on Windows.  Returns zero on

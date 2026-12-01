@@ -115,12 +115,14 @@ ft_init(external_command_exists_t ece_func)
 	external_command_exists_func = ece_func;
 }
 
-int
+ExistsIn
 ft_exists(const char cmd[])
 {
 	if(external_command_exists_func == NULL)
 	{
-		return 1;
+		/* In the absence of a way to check for the existence, assume every command
+		 * exists. */
+		return EI_PATH_SHOULD;
 	}
 
 	char cmd_name[NAME_MAX + 1];
@@ -161,7 +163,7 @@ ft_get_viewers(const char file[])
 		{
 			const char *cmd = assoc->records.list[j].command;
 			if(!is_in_string_array(viewers.items, viewers.nitems, cmd) &&
-					ft_exists(cmd))
+					ft_exists(cmd) & EI_PRESENT_FLAG)
 			{
 				viewers.nitems = add_to_string_array(&viewers.items, viewers.nitems,
 						cmd);
@@ -209,7 +211,7 @@ find_existing_cmd_record(const assoc_records_t *records)
 	int i;
 	for(i = 0; i < records->count; ++i)
 	{
-		if(ft_exists(records->list[i].command))
+		if(ft_exists(records->list[i].command) & EI_PRESENT_FLAG)
 		{
 			return records->list[i];
 		}
@@ -279,7 +281,7 @@ pick_out_until_last(const char file[], reordering_data_t *d)
 
 		for(d->k = assoc->records.count - 1; d->k >= 0; --d->k)
 		{
-			if(ft_exists(assoc->records.list[d->k].command))
+			if(ft_exists(assoc->records.list[d->k].command) & EI_PRESENT_FLAG)
 			{
 				break;
 			}
@@ -474,7 +476,7 @@ pick_out_until_first(const char file[], const char viewer[],
 			}
 			else
 			{
-				if(ft_exists(assoc->records.list[d->k].command))
+				if(ft_exists(assoc->records.list[d->k].command) & EI_PRESENT_FLAG)
 				{
 					return 0;
 				}

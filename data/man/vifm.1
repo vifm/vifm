@@ -6970,11 +6970,21 @@ rotate the stack to put selected directory pair at the top.
 .LP
 .B File (:file) menu
 .LP
-Commands from vifmrc or typed on the command-line are displayed above an empty
-line if it's present.  All commands below the empty line come from .desktop
-files.
+The first column has the form "{source}:{status}".  It's purpose is to
+indicate where the entry comes from, what its kind is, and whether it's
+active (e.g., can be executed) or not.
 
-Commands detected as available have "[present]" to the left of them.
+The {source} can take the following values:
+ \- vifm \- the entry comes from within Vifm (either builtin or configured by
+the user)
+ \- xdg \- the entry comes from parsing .desktop files
+
+The {status} can take the following values:
+ \- path \- found in $PATH
+ \- shell \- assumed to be a shell builtin (depends on the value of
+\(aqshell\(aq)
+ \- lua \- the entry is backed by a Lua plugin
+ \- \- (hyphen) \- not found, the entry is not active and is skipped
 
 .TP
 .B "Enter, l"

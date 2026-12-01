@@ -1,4 +1,4 @@
-*vifm-app.txt*    For Vifm version 0.15  Last change: 2026 November 9
+*vifm-app.txt*    For Vifm version 0.15  Last change: 2026 December 1
 
  Email for bugs and suggestions: <xaizek@posteo.net>
 
@@ -5853,11 +5853,21 @@ Enter, l
 
 File (:file) menu~
 
-Commands from vifmrc or typed on the command-line are displayed above an empty
-line if it's present.  All commands below the empty line come from .desktop
-files.
+The first column has the form "{source}:{status}".  It's purpose is to
+indicate where the entry comes from, what its kind is, and whether it's
+active (e.g., can be executed) or not.
 
-Commands detected as available have "[present]" to the left of them.
+The {source} can take the following values:
+ - vifm - the entry comes from within Vifm (either builtin or configured by
+          the user)
+ - xdg - the entry comes from parsing .desktop files
+
+The {status} can take the following values:
+ - path - found in $PATH
+ - shell - assumed to be a shell builtin (depends on the value of
+           |vifm-'shell'|)
+ - lua - the entry is backed by a Lua plugin
+ - - (hyphen) - not found, the entry is not active and is skipped
 
 Enter, l
     run selected command (regardless whether it was detected to be present or

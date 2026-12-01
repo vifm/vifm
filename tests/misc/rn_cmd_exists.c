@@ -13,17 +13,16 @@ TEST(system_shell_exists)
 #else
 	const char *const shell = "sh";
 #endif
-	const int exists = rn_cmd_exists(shell);
-	assert_true(exists);
+	assert_int_equal(EI_PATH_YES, rn_cmd_exists(shell));
 }
 
 TEST(start_always_exists_in_cmd_like_shells)
 {
 	curr_stats.shell_type = ST_CMD;
-	assert_true(rn_cmd_exists("start"));
+	assert_int_equal(EI_SHELL_YES, rn_cmd_exists("start"));
 
 	curr_stats.shell_type = ST_YORI;
-	assert_true(rn_cmd_exists("start"));
+	assert_int_equal(EI_SHELL_YES, rn_cmd_exists("start"));
 }
 
 TEST(exe_path_with_backslashes, IF(windows))
@@ -32,7 +31,8 @@ TEST(exe_path_with_backslashes, IF(windows))
 	create_dir(SANDBOX_PATH "/dir");
 	create_executable(SANDBOX_PATH "/dir/exe.exe");
 
-	assert_true(ft_exists("\"" SANDBOX_PATH "\\dir\\exe.exe" "\""));
+	assert_int_equal(EI_PATH_YES,
+			ft_exists("\"" SANDBOX_PATH "\\dir\\exe.exe" "\""));
 
 	remove_file(SANDBOX_PATH "/dir/exe.exe");
 	remove_dir(SANDBOX_PATH "/dir");
