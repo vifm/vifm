@@ -56,6 +56,13 @@ typedef enum
 	EI_PATH_YES    = 0x0020 | EI_PRESENT_FLAG, /* Found in $PATH. */
 	EI_PATH_SHOULD = 0x0021 | EI_PRESENT_FLAG, /* Assumed to exist in $PATH or,
 	                                              possibly, a shell builtin. */
+
+	/* A builtin of a shell, which may not have an executable counterpart. */
+	EI_SHELL_YES = 0x0040 | EI_PRESENT_FLAG, /* Recognized as a shell builtin. */
+
+	/* A handler provided by a plugin. */
+	EI_LUA_NO  = 0x0080,                   /* A non-existent Lua handler. */
+	EI_LUA_YES = 0x0080 | EI_PRESENT_FLAG, /* An existing Lua handler. */
 }
 ExistsIn;
 
@@ -99,9 +106,10 @@ typedef struct
 }
 assoc_list_t;
 
-/* Prototype for external function that checks existence of a command by its
- * name.  Should return non-zero if it exists and zero otherwise. */
-typedef int (*external_command_exists_t)(const char name[]);
+/* Prototype for an external function that checks existence of a command by its
+ * name.  Should return a value classifying the command and indicating its
+ * availability. */
+typedef ExistsIn (*external_command_exists_t)(const char name[]);
 
 /* Predefined fake builtin command. */
 extern const assoc_record_t NONE_PSEUDO_PROG;

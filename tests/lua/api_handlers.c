@@ -76,7 +76,7 @@ TEST(registered)
 	assert_true(vlua_handler_present(vlua, "#vifmtest#handle"));
 
 	curr_stats.vlua = vlua;
-	assert_true(rn_cmd_exists("#vifmtest#handle"));
+	assert_int_equal(EI_LUA_YES, rn_cmd_exists("#vifmtest#handle"));
 	curr_stats.vlua = NULL;
 }
 

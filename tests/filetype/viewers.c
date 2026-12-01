@@ -12,24 +12,24 @@
 #include "../../src/utils/string_array.h"
 #include "test.h"
 
-static int name_based_exists(const char name[]);
+static ExistsIn name_based_exists(const char name[]);
 
-static int
+static ExistsIn
 prog1_available(const char name[])
 {
-	return stroscmp(name, "prog1") == 0;
+	return (stroscmp(name, "prog1") == 0 ? EI_PATH_YES : EI_PATH_NO);
 }
 
-static int
+static ExistsIn
 prog2_available(const char name[])
 {
-	return stroscmp(name, "prog2") == 0;
+	return (stroscmp(name, "prog2") == 0 ? EI_PATH_YES : EI_PATH_NO);
 }
 
-static int
+static ExistsIn
 nothing_available(const char name[])
 {
-	return 0;
+	return EI_PATH_NO;
 }
 
 TEST(null_if_nothing_set)
@@ -369,11 +369,11 @@ TEST(viewer_reordering_file_with_no_viewers)
 	assert_string_equal("unrelated", ft_get_viewer("file.png"));
 }
 
-static int
+static ExistsIn
 name_based_exists(const char name[])
 {
 	/* 'p' for "present". */
-	return (name[0] == 'p');
+	return (name[0] == 'p' ? EI_PATH_YES : EI_PATH_NO);
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */

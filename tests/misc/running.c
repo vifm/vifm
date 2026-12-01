@@ -23,8 +23,8 @@
 #include "../../src/status.h"
 #include "../lua/asserts.h"
 
-static int prog_exists(const char name[]);
-static int prog_does_not_exist(const char name[]);
+static ExistsIn prog_exists(const char name[]);
+static ExistsIn prog_does_not_exist(const char name[]);
 static void start_use_script(void);
 static void stop_use_script(void);
 static void assoc_script(const char pattern[], const char param[], char macro);
@@ -640,16 +640,16 @@ TEST(provide_input_to_bg_process, IF(have_cat))
 	view_teardown(&rwin);
 }
 
-static int
+static ExistsIn
 prog_exists(const char name[])
 {
-	return 1;
+	return EI_PATH_YES;
 }
 
-static int
+static ExistsIn
 prog_does_not_exist(const char name[])
 {
-	return 0;
+	return EI_PATH_NO;
 }
 
 static void

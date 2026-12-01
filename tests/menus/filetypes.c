@@ -24,7 +24,7 @@
 #include "../../src/filetype.h"
 #include "../../src/status.h"
 
-static int fake_prog_exists(const char name[]);
+static ExistsIn fake_prog_exists(const char name[]);
 static void setup_file_test(void);
 static void check_desktop_items(int from);
 static int parsing_desktop_files(void);
@@ -241,10 +241,10 @@ TEST(fileviewers_menu)
 	(void)vle_keys_exec(WK_ESC);
 }
 
-static int
+static ExistsIn
 fake_prog_exists(const char name[])
 {
-	return !starts_with_lit(name, "no-");
+	return (!starts_with_lit(name, "no-") ? EI_PATH_YES : EI_PATH_NO);
 }
 
 static void

@@ -128,7 +128,7 @@ ft_exists(const char cmd[])
 	char cmd_name[NAME_MAX + 1];
 	(void)extract_cmd_name(cmd, 0, sizeof(cmd_name), cmd_name);
 	system_to_internal_slashes(cmd_name);
-	return (external_command_exists_func(cmd_name) ? EI_PATH_YES : EI_PATH_NO);
+	return external_command_exists_func(cmd_name);
 }
 
 const char *
