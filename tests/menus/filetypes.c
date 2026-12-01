@@ -26,7 +26,7 @@
 
 static ExistsIn fake_prog_exists(const char name[]);
 static void setup_file_test(void);
-static void check_desktop_items(int from);
+static void check_desktop_items(void);
 static int parsing_desktop_files(void);
 
 static line_stats_t *stats;
@@ -126,9 +126,9 @@ TEST(file_can_show_missing_entries)
 	assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
 
 	assert_int_equal(3, menu_get_current()->len);
-	assert_string_equal("          no-cat", menu_get_current()->items[0]);
-	assert_string_equal("[present] cat", menu_get_current()->items[1]);
-	assert_string_equal("          no-echo", menu_get_current()->items[2]);
+	assert_string_equal("vifm:-     no-cat", menu_get_current()->items[0]);
+	assert_string_equal("vifm:path  cat", menu_get_current()->items[1]);
+	assert_string_equal("vifm:-     no-echo", menu_get_current()->items[2]);
 
 	(void)vle_keys_exec(WK_ESC);
 }
@@ -142,14 +142,14 @@ TEST(file_can_hide_missing_entries)
 	assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
 
 	assert_int_equal(1, menu_get_current()->len);
-	assert_string_equal("[present] cat", menu_get_current()->items[0]);
+	assert_string_equal("vifm:path  cat", menu_get_current()->items[0]);
 
 	(void)vle_keys_exec(WK_ESC);
 
 	cfg.hide_missing_progs = 0;
 }
 
-TEST(separator_is_added_only_between_two_groups, IF(parsing_desktop_files))
+TEST(desktop_handlers, IF(parsing_desktop_files))
 {
 	create_dir(SANDBOX_PATH "/applications");
 	create_dir(SANDBOX_PATH "/files");
@@ -175,7 +175,7 @@ TEST(separator_is_added_only_between_two_groups, IF(parsing_desktop_files))
 
 		/* Only desktop handlers. */
 		assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
-		check_desktop_items(0);
+		check_desktop_items();
 		(void)vle_keys_exec(WK_ESC);
 
 		/* Both kinds of handlers. */
@@ -184,8 +184,7 @@ TEST(separator_is_added_only_between_two_groups, IF(parsing_desktop_files))
 		assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
 		assert_true(menu_get_current()->len >= 3);
 		assert_true(ends_with(menu_get_current()->items[0], " cat"));
-		assert_string_equal("", menu_get_current()->items[1]);
-		check_desktop_items(2);
+		check_desktop_items();
 		(void)vle_keys_exec(WK_ESC);
 
 		env_remove("XDG_DATA_HOME");
@@ -204,9 +203,9 @@ TEST(pseudo_entry_is_always_present_for_directories)
 	assert_success(cmds_dispatch("filetype bla-dir/", &lwin, CIT_COMMAND));
 
 	assert_int_equal(2, menu_get_current()->len);
-	assert_string_equal("[present] {Enter directory} " VIFM_PSEUDO_CMD,
+	assert_string_equal("vifm:path  {Enter directory} " VIFM_PSEUDO_CMD,
 			menu_get_current()->items[0]);
-	assert_string_equal("[present]                   abc-run %c",
+	assert_string_equal("vifm:path                    abc-run %c",
 			menu_get_current()->items[1]);
 
 	(void)vle_keys_exec(WK_ESC);
@@ -224,7 +223,7 @@ TEST(filetypes_menu)
 	assert_success(cmds_dispatch("filetype b", &lwin, CIT_COMMAND));
 
 	assert_int_equal(1, menu_get_current()->len);
-	assert_string_equal("[present] abc-run %c", menu_get_current()->items[0]);
+	assert_string_equal("vifm:path  abc-run %c", menu_get_current()->items[0]);
 
 	(void)vle_keys_exec(WK_ESC);
 }
@@ -236,7 +235,7 @@ TEST(fileviewers_menu)
 	assert_success(cmds_dispatch("fileviewer c", &lwin, CIT_COMMAND));
 
 	assert_int_equal(1, menu_get_current()->len);
-	assert_string_equal("[present] abc-view %c", menu_get_current()->items[0]);
+	assert_string_equal("vifm:path  abc-view %c", menu_get_current()->items[0]);
 
 	(void)vle_keys_exec(WK_ESC);
 }
@@ -262,15 +261,15 @@ setup_file_test(void)
 				CIT_COMMAND));
 }
 
-/* Checks that menu items starting at the specified index aren't separators and
- * that the test desktop entry is among them. */
+/* Checks that menu items aren't separators and that the test desktop entry is
+ * among them. */
 static void
-check_desktop_items(int from)
+check_desktop_items(void)
 {
 	const menu_data_t *m = menu_get_current();
 	int found = 0;
 	int i;
-	for(i = from; i < m->len; ++i)
+	for(i = 0; i < m->len; ++i)
 	{
 		assert_false(m->items[i][0] == '\0');
 		found |= (strstr(m->items[i], "desktop-prog") != NULL);

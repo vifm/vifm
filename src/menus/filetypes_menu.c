@@ -42,7 +42,7 @@
 #include "menus.h"
 
 static const char * form_filetype_menu_entry(assoc_record_t prog,
-		int descr_width, int present);
+		int descr_width, int present, int xdg);
 static int execute_filetype_cb(view_t *view, menu_data_t *m);
 static KHandlerResponse filetypes_khandler(view_t *view, menu_data_t *m,
 		const wchar_t keys[]);
@@ -90,14 +90,13 @@ show_file_menu(view_t *view, int present_only, int background)
 		}
 
 		(void)add_to_string_array(&m.data, m.len, ft.list[i].command);
-		const char *entry = form_filetype_menu_entry(ft.list[i], max_len, present);
+		const char *entry =
+			form_filetype_menu_entry(ft.list[i], max_len, present, /*xdg=*/0);
 		m.len = add_to_string_array(&m.items, m.len, entry);
 	}
 
 	ft_assoc_records_free(&ft);
 
-	/* Separate handlers from desktop files only if both groups are visible. */
-	int need_separator = (m.len > 0);
 	for(i = 0; i < magic.count; ++i)
 	{
 		const ExistsIn present = ft_exists(magic.list[i].command);
@@ -106,16 +105,9 @@ show_file_menu(view_t *view, int present_only, int background)
 			continue;
 		}
 
-		if(need_separator)
-		{
-			(void)add_to_string_array(&m.data, m.len, NONE_PSEUDO_PROG.command);
-			m.len = add_to_string_array(&m.items, m.len, "");
-			need_separator = 0;
-		}
-
 		(void)add_to_string_array(&m.data, m.len, magic.list[i].command);
 		const char *entry =
-			form_filetype_menu_entry(magic.list[i], max_len, present);
+			form_filetype_menu_entry(magic.list[i], max_len, present, /*xdg=*/1);
 		m.len = add_to_string_array(&m.items, m.len, entry);
 	}
 
@@ -126,7 +118,8 @@ show_file_menu(view_t *view, int present_only, int background)
  * with additional negative values meaning "determine".  Returns pointer to a
  * statically allocated buffer. */
 static const char *
-form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
+form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present,
+		int xdg)
 {
 	static char result[PATH_MAX + 1];
 
@@ -134,8 +127,37 @@ form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
 	{
 		present = ft_exists(prog.command);
 	}
-	const char *found_msg = present & EI_PRESENT_FLAG ? "[present] "
-	                                                  : "          ";
+
+	/*
+	 * Describe where the command comes from and where it was found, if it's
+	 * present.  Possible values:
+	 *   vifm:path
+	 *   vifm:shell
+	 *   vifm:lua
+	 *   vifm:-
+	 *    xdg:path
+	 *    xdg:-
+	 */
+	const char *source = xdg ? "xdg" : "vifm";
+	const char *status = "bug";
+	switch((ExistsIn)present)
+	{
+		case EI_PATH_NO:
+		case EI_LUA_NO:
+			status = "-";
+			break;
+
+		case EI_PATH_YES:
+		case EI_PATH_SHOULD:
+			status = "path";
+			break;
+		case EI_SHELL_YES:
+			status = "shell";
+			break;
+		case EI_LUA_YES:
+			status = "lua";
+			break;
+	}
 
 	char descr[64];
 	descr[0] = '\0';
@@ -154,7 +176,8 @@ form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
 		snprintf(descr, sizeof(descr), format, prog.description);
 	}
 
-	snprintf(result, sizeof(result), "%s%s%s", found_msg, descr, prog.command);
+	snprintf(result, sizeof(result), "%4s:%-5s %s%s",
+			source, status, descr, prog.command);
 	return result;
 }
 
@@ -235,8 +258,8 @@ fill_menu_from_records(menu_data_t *m, const assoc_records_t *records)
 
 	for(i = 0; i < records->count; ++i)
 	{
-		const char *entry =
-			form_filetype_menu_entry(records->list[i], max_len, /*present=*/-1);
+		const char *entry = form_filetype_menu_entry(records->list[i], max_len,
+				/*present=*/-1, /*xdg=*/0);
 		m->len = add_to_string_array(&m->items, m->len, entry);
 	}
 }
