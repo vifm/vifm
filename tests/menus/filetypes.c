@@ -25,10 +25,9 @@
 #include "../../src/status.h"
 
 static int fake_prog_exists(const char name[]);
-#ifdef ENABLE_DESKTOP_FILES
-static void check_desktop_items(int from);
-#endif
 static void setup_file_test(void);
+static void check_desktop_items(int from);
+static int parsing_desktop_files(void);
 
 static line_stats_t *stats;
 static char cwd[PATH_MAX + 1];
@@ -150,9 +149,8 @@ TEST(file_can_hide_missing_entries)
 	cfg.hide_missing_progs = 0;
 }
 
-TEST(separator_is_added_only_between_two_groups)
+TEST(separator_is_added_only_between_two_groups, IF(parsing_desktop_files))
 {
-#ifdef ENABLE_DESKTOP_FILES
 	create_dir(SANDBOX_PATH "/applications");
 	create_dir(SANDBOX_PATH "/files");
 	make_file(SANDBOX_PATH "/files/file.txt", "some text\n");
@@ -166,9 +164,13 @@ TEST(separator_is_added_only_between_two_groups)
 				"[Desktop Entry]\nName=DesktopProg\nExec=desktop-prog %%f\n"
 				"MimeType=%s;\n", mime);
 		make_file(SANDBOX_PATH "/applications/vifm-test.desktop", desktop);
-		env_set("XDG_DATA_HOME", SANDBOX_PATH);
 
-		strcpy(lwin.curr_dir, SANDBOX_PATH "/files");
+		char xdg_home[PATH_MAX + 1];
+		make_abs_path(xdg_home, sizeof(xdg_home), SANDBOX_PATH, "", cwd);
+		env_set("XDG_DATA_HOME", xdg_home);
+
+		make_abs_path(lwin.curr_dir, sizeof(lwin.curr_dir), SANDBOX_PATH, "files",
+				cwd);
 		populate_dir_list(&lwin, 0);
 
 		/* Only desktop handlers. */
@@ -177,7 +179,7 @@ TEST(separator_is_added_only_between_two_groups)
 		(void)vle_keys_exec(WK_ESC);
 
 		/* Both kinds of handlers. */
-		assert_success(cmds_dispatch("filetype file.txt cat", &lwin,
+		assert_success(cmds_dispatch1("filetype file.txt cat", &lwin,
 					CIT_COMMAND));
 		assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
 		assert_true(menu_get_current()->len >= 3);
@@ -193,7 +195,6 @@ TEST(separator_is_added_only_between_two_groups)
 	remove_file(SANDBOX_PATH "/files/file.txt");
 	remove_dir(SANDBOX_PATH "/files");
 	remove_dir(SANDBOX_PATH "/applications");
-#endif
 }
 
 TEST(pseudo_entry_is_always_present_for_directories)
@@ -261,7 +262,6 @@ setup_file_test(void)
 				CIT_COMMAND));
 }
 
-#ifdef ENABLE_DESKTOP_FILES
 /* Checks that menu items starting at the specified index aren't separators and
  * that the test desktop entry is among them. */
 static void
@@ -277,7 +277,16 @@ check_desktop_items(int from)
 	}
 	assert_true(found);
 }
+
+static int
+parsing_desktop_files(void)
+{
+#ifdef ENABLE_DESKTOP_FILES
+	return 1;
+#else
+	return 0;
 #endif
+}
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */
 /* vim: set cinoptions+=t0 : */
