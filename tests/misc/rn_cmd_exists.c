@@ -32,7 +32,8 @@ TEST(exe_path_with_backslashes, IF(windows))
 	create_dir(SANDBOX_PATH "/dir");
 	create_executable(SANDBOX_PATH "/dir/exe.exe");
 
-	assert_true(ft_exists("\"" SANDBOX_PATH "\\dir\\exe.exe" "\""));
+	assert_int_equal(EI_PATH_YES,
+			ft_exists("\"" SANDBOX_PATH "\\dir\\exe.exe" "\""));
 
 	remove_file(SANDBOX_PATH "/dir/exe.exe");
 	remove_dir(SANDBOX_PATH "/dir");

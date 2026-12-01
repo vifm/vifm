@@ -83,8 +83,8 @@ show_file_menu(view_t *view, int present_only, int background)
 
 	for(i = 0; i < ft.count; ++i)
 	{
-		const int present = ft_exists(ft.list[i].command);
-		if(present_only && !present)
+		const ExistsIn present = ft_exists(ft.list[i].command);
+		if(present_only && !(present & EI_PRESENT_FLAG))
 		{
 			continue;
 		}
@@ -100,8 +100,8 @@ show_file_menu(view_t *view, int present_only, int background)
 	int need_separator = (m.len > 0);
 	for(i = 0; i < magic.count; ++i)
 	{
-		const int present = ft_exists(magic.list[i].command);
-		if(present_only && !present)
+		const ExistsIn present = ft_exists(magic.list[i].command);
+		if(present_only && !(present & EI_PRESENT_FLAG))
 		{
 			continue;
 		}
@@ -122,9 +122,9 @@ show_file_menu(view_t *view, int present_only, int background)
 	return menus_enter(&m, view);
 }
 
-/* Composes a single menu entry.  The present parameter is tri-state with a
- * negative value meaning "determine".  Returns pointer to a statically
- * allocated buffer. */
+/* Composes a single menu entry.  The present parameter takes values of ExistsIn
+ * with additional negative values meaning "determine".  Returns pointer to a
+ * statically allocated buffer. */
 static const char *
 form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
 {
@@ -134,7 +134,8 @@ form_filetype_menu_entry(assoc_record_t prog, int descr_width, int present)
 	{
 		present = ft_exists(prog.command);
 	}
-	const char *found_msg = (present ? "[present] " : "          ");
+	const char *found_msg = present & EI_PRESENT_FLAG ? "[present] "
+	                                                  : "          ";
 
 	char descr[64];
 	descr[0] = '\0';
