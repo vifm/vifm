@@ -12,25 +12,10 @@
 #include "../../src/utils/string_array.h"
 #include "test.h"
 
+static ExistsIn prog1_available(const char name[]);
+static ExistsIn prog2_available(const char name[]);
+static ExistsIn nothing_available(const char name[]);
 static ExistsIn name_based_exists(const char name[]);
-
-static ExistsIn
-prog1_available(const char name[])
-{
-	return (stroscmp(name, "prog1") == 0 ? EI_PATH_YES : EI_PATH_NO);
-}
-
-static ExistsIn
-prog2_available(const char name[])
-{
-	return (stroscmp(name, "prog2") == 0 ? EI_PATH_YES : EI_PATH_NO);
-}
-
-static ExistsIn
-nothing_available(const char name[])
-{
-	return EI_PATH_NO;
-}
 
 TEST(null_if_nothing_set)
 {
@@ -367,6 +352,24 @@ TEST(viewer_reordering_file_with_no_viewers)
 
 	/* Verifying that nothing unexpected has happened to this file. */
 	assert_string_equal("unrelated", ft_get_viewer("file.png"));
+}
+
+static ExistsIn
+prog1_available(const char name[])
+{
+	return (stroscmp(name, "prog1") == 0 ? EI_PATH_YES : EI_PATH_NO);
+}
+
+static ExistsIn
+prog2_available(const char name[])
+{
+	return (stroscmp(name, "prog2") == 0 ? EI_PATH_YES : EI_PATH_NO);
+}
+
+static ExistsIn
+nothing_available(const char name[])
+{
+	return EI_PATH_NO;
 }
 
 static ExistsIn
