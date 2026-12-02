@@ -1132,7 +1132,7 @@ proc_get_output(const struct proc_out_t *proc)
 void
 proc_close(struct proc_out_t *proc)
 {
-	if(proc_is_open(proc))
+	if(!proc_is_open(proc))
 	{
 		return;
 	}
