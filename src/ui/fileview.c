@@ -1269,11 +1269,11 @@ column_line_print(const char buf[], int offset, AlignType align,
 				A_REVERSE | A_UNDERLINE);
 	}
 
-	/* Use a given prefix value at most once. */
-	*cdt->prefix_len = 0;
-
 	if(!filling)
 	{
+		/* Use a given prefix value at most once. */
+		*cdt->prefix_len = 0;
+
 		/* Custom match and color for this cell have already been consumed, so reset
 		 * them in preparation for processing the next column. */
 		cdt->custom_match = 0;
