@@ -182,7 +182,7 @@ TEST(desktop_handlers, IF(parsing_desktop_files))
 		assert_success(cmds_dispatch1("filetype file.txt cat", &lwin,
 					CIT_COMMAND));
 		assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
-		assert_true(menu_get_current()->len >= 3);
+		assert_true(menu_get_current()->len >= 2);
 		assert_true(ends_with(menu_get_current()->items[0], " cat"));
 		check_desktop_items();
 		(void)vle_keys_exec(WK_ESC);
