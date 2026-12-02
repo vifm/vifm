@@ -1741,7 +1741,8 @@ populate_dir_list_internal(view_t *view, int reload)
 	}
 
 	saved_cwd = save_cwd();
-	/* this is needed for lstat() below */
+	/* This is needed because fill_dir_entry() is invoked with a file name instead
+	 * of a full path.  Worth changing? */
 	if(vifm_chdir(view->curr_dir) != 0 && !is_unc_root(view->curr_dir))
 	{
 		LOG_SERROR_MSG(errno, "Can't chdir() into \"%s\"", view->curr_dir);

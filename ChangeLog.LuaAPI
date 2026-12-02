@@ -7,7 +7,7 @@ documented in the regular ChangeLog.
 
 0.14 to current
 
-	Upgraded Lua from 5.4.7 to 5.4.8.
+	Upgraded Lua from 5.4.7 to 5.4.9.
 
 	Additions to enabled standard libraries:
 	 * `os.remove()`.  Patch by Vladimir Baranov.
