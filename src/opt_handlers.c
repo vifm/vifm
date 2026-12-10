@@ -245,6 +245,7 @@ static void timeoutlen_handler(OPT_OP op, optval_t val);
 static void title_handler(OPT_OP op, optval_t val);
 static void trash_handler(OPT_OP op, optval_t val);
 static void trashdir_handler(OPT_OP op, optval_t val);
+static void trashonoverwrite_handler(OPT_OP op, optval_t val);
 static void tuioptions_handler(OPT_OP op, optval_t val);
 static void uioptions_handler(OPT_OP op, optval_t val);
 static void undolevels_handler(OPT_OP op, optval_t val);
@@ -910,6 +911,10 @@ options[] = {
 	{ "trashdir", "", "path to trash directory",
 	  OPT_STRLIST, 0, NULL, &trashdir_handler, NULL,
 	  { .init = &init_trashdir },
+	},
+	{ "trashonoverwrite", "", "put overwritten files to trash",
+	  OPT_BOOL, 0, NULL, &trashonoverwrite_handler, NULL,
+	  { .ref.bool_val = &cfg.trash_on_overwrite },
 	},
 	{ "tuioptions", "to", "TUI look tweaks",
 	  OPT_CHARSET, ARRAY_LEN(tuioptions_vals), tuioptions_vals,
@@ -4008,6 +4013,12 @@ trashdir_handler(OPT_OP op, optval_t val)
 		val.str_val = cfg.trash_dir;
 		vle_opts_assign("trashdir", val, OPT_GLOBAL);
 	}
+}
+
+static void
+trashonoverwrite_handler(OPT_OP op, optval_t val)
+{
+	cfg.trash_on_overwrite = val.bool_val;
 }
 
 /* Parses set of TUI flags and changes appearance configuration accordingly. */

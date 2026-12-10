@@ -176,6 +176,8 @@ perform_fs_op(lua_State *lua, OPS op, const char src[], const char dst[],
 
 	/* Force the use of system calls for more consistent operation. */
 	ops->use_system_calls = 1;
+	/* Overwrite files as requested instead of trashing them. */
+	ops->trash_on_overwrite = 0;
 	/* Overwrite conflict resolution policy to force desired behaviour. */
 	ops->crp = crp;
 

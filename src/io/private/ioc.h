@@ -30,6 +30,11 @@ int io_cancelled(const io_args_t *args);
  * non-zero if so, otherwise zero is returned.  */
 int cancelled(const io_cancellation_t *info);
 
+/* Invokes overwrite hook (if any) for the path that is about to be overwritten
+ * and records an error on failure.  Returns zero if overwriting can proceed,
+ * otherwise non-zero is returned. */
+int io_before_overwrite(io_args_t *args, const char path[]);
+
 #endif /* VIFM__IO__PRIVATE__IOC_H__ */
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */

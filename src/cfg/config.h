@@ -206,6 +206,7 @@ typedef struct config_t
 	char *vi_x_command;
 	int vi_x_cmd_bg;
 	int use_trash;
+	int trash_on_overwrite; /* Move files to trash instead of overwriting them. */
 
 	/* Whether support of terminal multiplexers is enabled. */
 	int use_term_multiplexer;

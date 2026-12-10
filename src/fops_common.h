@@ -110,12 +110,14 @@ int fops_is_copy_list_ok(const char dst[], int count, char *list[], int force,
 int fops_check_moves_on_rename(int count, char *list[], char *files[],
 		char **error);
 
-/* Checks rename correctness and forms an array of duplication marks.
- * Reallocates *error to provide error message.  Directory names in files array
- * should be without trailing slash.  Returns non-zero if everything is fine,
- * otherwise zero is returned. */
-int fops_is_rename_list_ok(char *files[], char is_dup[], int len, char *list[],
-		char **error);
+/* Checks rename correctness and forms an array of duplication marks.  If
+ * is_conflict is not NULL, renames to existing files that aren't renamed
+ * themselves are marked in it instead of being treated as errors.  Both arrays
+ * must be zeroed by the caller.  Reallocates *error to provide error message.
+ * Directory names in files array should be without trailing slash.  Returns
+ * non-zero if everything is fine, otherwise zero is returned. */
+int fops_is_rename_list_ok(char *files[], char is_dup[], char is_conflict[],
+		int len, char *list[], char **error);
 
 /* Checks single file rename for correctness.  Reallocates *error to provide
  * error message.  Returns value > 0 if rename is correct, < 0 if rename isn't

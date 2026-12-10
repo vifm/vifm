@@ -24,8 +24,10 @@
 #include <stdlib.h> /* free() malloc() */
 #include <string.h> /* memset() strcmp() strdup() strlen() */
 
+#include "cfg/config.h"
 #include "compat/os.h"
 #include "modes/dialogs/msg_dialog.h"
+#include "modes/wk.h"
 #include "ui/fileview.h"
 #include "ui/statusbar.h"
 #include "utils/fs.h"
@@ -38,17 +40,42 @@
 #include "filelist.h"
 #include "flist_sel.h"
 #include "fops_common.h"
+#include "ops.h"
 #include "undo.h"
 
+/* Marks computed by verify_list() for files being renamed. */
+typedef struct
+{
+	char *is_dup;      /* Target name is a name of another renamed file. */
+	char *is_conflict; /* Target name is a name of an existing file. */
+}
+rename_marks_t;
+
+/* Files that were moved out of the way of renames. */
+typedef struct
+{
+	strlist_t paths;   /* Original paths of trashed files. */
+	strlist_t trashed; /* Paths of trashed files inside trash. */
+}
+removed_targets_t;
+
 static void rename_file_cb(const char new_name[], void *arg);
+static int is_overwritable(const char path[], const char dir[]);
+static int prompt_overwrite(char *paths[], int npaths);
+static int remove_target(const char path[], char **trashed);
+static int remove_targets(const char dir[], char *dst[], const char is_conflict[],
+		int len, removed_targets_t *removed);
+static void restore_targets(removed_targets_t *removed);
 static int complete_filename_only(const char str[], void *arg);
 static char ** list_files_to_rename(view_t *view, int recursive, int *len);
 static int verify_list(char *files[], int nfiles, char *names[], int nnames,
 		char **error, void *data);
 static char ** add_files_to_list(const char base[], const char path[],
 		char *files[], int *len);
-static int perform_renaming(view_t *view, char *files[], char is_dup[], int len,
-		char *dst[]);
+static int check_conflicts(char *files[], char *names[], int len,
+		const char is_conflict[], char **error);
+static int perform_renaming(view_t *view, char *files[], char is_dup[],
+		const char is_conflict[], int len, char *dst[]);
 TSTATIC const char * incdec_name(const char fname[], int k);
 static int count_digits(int number);
 static const char * substitute_tr(const char name[], const char pattern[],
@@ -112,9 +139,13 @@ rename_file_cb(const char new_name[], void *arg)
 	char buf[MAX(COMMAND_GROUP_INFO_LEN, 10 + NAME_MAX + 1)];
 	char new[strlen(new_name) + 1 + strlen(rename_file_ext) + 1 + 1];
 	int mv_res;
-	dir_entry_t *const curr = get_current_entry(curr_view);
-	const char *const fname = curr->name;
-	const char *const forigin = curr->origin;
+	const dir_entry_t *const curr = get_current_entry(curr_view);
+
+	/* Making copies as the list can be reloaded while a dialog is shown. */
+	char fname[strlen(curr->name) + 1];
+	char forigin[strlen(curr->origin) + 1];
+	copy_str(fname, sizeof(fname), curr->name);
+	copy_str(forigin, sizeof(forigin), curr->origin);
 
 	if(contains_slash(new_name))
 	{
@@ -126,14 +157,37 @@ rename_file_cb(const char new_name[], void *arg)
 	snprintf(new, sizeof(new), "%s%s%s", new_name,
 			(rename_file_ext[0] == '\0') ? "" : ".", rename_file_ext);
 
+	char new_path[PATH_MAX + 1];
+	build_path(new_path, sizeof(new_path), forigin, new);
+
 	char *error = NULL;
-	if(fops_check_file_rename(forigin, fname, new, &error) <= 0)
+	const int check = fops_check_file_rename(forigin, fname, new, &error);
+	free(error);
+	if(check < 0)
 	{
-		if(error != NULL)
+		return;
+	}
+	/* Zero means that target file already exists. */
+	if(check == 0)
+	{
+		if(!is_overwritable(new_path, forigin))
 		{
-			show_error_msg("Rename error", error);
-			free(error);
+			show_error_msgf("Rename Error", "Can't overwrite \"%s\"", new);
+			return;
 		}
+
+		char *paths[] = { new_path };
+		if(!prompt_overwrite(paths, 1))
+		{
+			return;
+		}
+	}
+
+	char *trashed = NULL;
+	if(check == 0 && remove_target(new_path, &trashed) != 0)
+	{
+		show_error_msgf("Rename Error", "Failed to %s existing file:\n%s",
+				cfg.use_trash ? "trash" : "remove", replace_home_part(new_path));
 		return;
 	}
 
@@ -142,6 +196,14 @@ rename_file_cb(const char new_name[], void *arg)
 	un_group_open(buf);
 	mv_res = fops_mv_file(fname, forigin, new, forigin, OP_MOVE, 1, NULL);
 	un_group_close();
+
+	if(trashed != NULL)
+	{
+		/* Bring replaced file back if nothing has taken its place. */
+		ops_untrash_file(NULL, new_path, trashed);
+		free(trashed);
+	}
+
 	if(mv_res != 0)
 	{
 		show_error_msg("Rename Error", "Rename operation failed");
@@ -150,9 +212,165 @@ rename_file_cb(const char new_name[], void *arg)
 
 	/* Rename file in internal structures for correct positioning of cursor after
 	 * reloading, as cursor will be positioned on the file with the same name. */
-	fentry_rename(curr_view, curr, new);
+	char old_path[PATH_MAX + 1];
+	build_path(old_path, sizeof(old_path), forigin, fname);
+	dir_entry_t *const entry = entry_from_path(curr_view, curr_view->dir_entry,
+			curr_view->list_rows, old_path);
+	if(entry != NULL)
+	{
+		fentry_rename(curr_view, entry, new);
+	}
 
 	ui_view_schedule_reload(curr_view);
+}
+
+/* Checks whether existing file at the path can be replaced by a rename of a
+ * file in the dir.  Removing it must not affect the dir (e.g., path is "." or
+ * "..").  Returns non-zero if so, otherwise zero is returned. */
+static int
+is_overwritable(const char path[], const char dir[])
+{
+	return !is_in_subtree(dir, path, /*include_root=*/1);
+}
+
+/* Asks user whether existing files should be overwritten by the rename.
+ * Returns non-zero if so, otherwise zero is returned. */
+static int
+prompt_overwrite(char *paths[], int npaths)
+{
+	enum { MAX_LISTED = 5 };
+
+	static const response_variant responses[] = {
+		{ .key = 'o', .descr = "[o]verwrite\n" },
+		{ .key = NC_C_c, .descr = "\nEsc or Ctrl-C to abort" },
+		{ },
+	};
+
+	char *list = NULL;
+	size_t list_len = 0U;
+	int i;
+	for(i = 0; i < npaths && i < MAX_LISTED; ++i)
+	{
+		char *pretty = escape_unreadable(replace_home_part(paths[i]));
+		(void)strappend(&list, &list_len, (i == 0 ? "" : "\n"));
+		(void)strappend(&list, &list_len, pretty);
+		free(pretty);
+	}
+	if(npaths > MAX_LISTED)
+	{
+		char *more = format_str("\n...and %d more", npaths - MAX_LISTED);
+		(void)strappend(&list, &list_len, more);
+		free(more);
+	}
+
+	const int single = (npaths == 1);
+	char *msg = format_str("%s already exist%s:\n%s\n \n%s",
+			single ? "Target file" : "Target files", single ? "s" : "",
+			(list == NULL ? "" : list),
+			cfg.use_trash ? (single ? "Overwriting moves it to trash."
+			                        : "Overwriting moves them to trash.")
+			              : (single ? "Overwriting removes it permanently."
+			                        : "Overwriting removes them permanently."));
+	free(list);
+
+	const custom_prompt_t prompt = {
+		.title = "File Conflict on Renaming",
+		.message = msg,
+		.variants = responses,
+	};
+	const char response = fops_options_prompt(&prompt);
+
+	free(msg);
+	return (response == 'o');
+}
+
+/* Removes file that is about to be overwritten by a rename or moves it to trash
+ * if that's enabled.  Sets *trashed to path inside trash or to NULL.  Returns
+ * zero on success, otherwise non-zero is returned. */
+static int
+remove_target(const char path[], char **trashed)
+{
+	*trashed = NULL;
+
+	if(cfg.use_trash)
+	{
+		*trashed = ops_trash_file(NULL, path);
+		return (*trashed == NULL);
+	}
+
+	return perform_operation(OP_REMOVESL, NULL, ops_flags(DF_NONE), path,
+			NULL) != OPS_SUCCEEDED;
+}
+
+/* Removes (or trashes) existing files that are about to be overwritten by
+ * renames to dst marked in is_conflict.  Paths in dst are relative to dir.
+ * Records trashed files in *removed.  Returns zero on success, otherwise
+ * non-zero is returned and nothing is left removed if possible. */
+static int
+remove_targets(const char dir[], char *dst[], const char is_conflict[],
+		int len, removed_targets_t *removed)
+{
+	int i;
+	for(i = 0; i < len; ++i)
+	{
+		if(!is_conflict[i])
+		{
+			continue;
+		}
+
+		char path[PATH_MAX + 1];
+		to_canonic_path(dst[i], dir, path, sizeof(path));
+
+		char *trashed;
+		if(remove_target(path, &trashed) != 0)
+		{
+			show_error_msgf("Rename Error", "Failed to %s existing file:\n%s",
+					cfg.use_trash ? "trash" : "remove", replace_home_part(path));
+			restore_targets(removed);
+			return 1;
+		}
+
+		if(trashed == NULL)
+		{
+			continue;
+		}
+
+		/* Failing to remember the file isn't an error, it just won't be restored
+		 * if the rename fails. */
+		const int n = removed->paths.nitems;
+		if(add_to_string_array(&removed->paths.items, n, path) != n + 1)
+		{
+			free(trashed);
+			continue;
+		}
+		if(put_into_string_array(&removed->trashed.items, n, trashed) != n + 1)
+		{
+			free(removed->paths.items[n]);
+			free(trashed);
+			continue;
+		}
+		removed->paths.nitems = n + 1;
+		removed->trashed.nitems = n + 1;
+	}
+	return 0;
+}
+
+/* Brings back files removed by remove_targets() if nothing has taken their
+ * place and frees resources of the structure. */
+static void
+restore_targets(removed_targets_t *removed)
+{
+	int i;
+	for(i = 0; i < removed->paths.nitems; ++i)
+	{
+		ops_untrash_file(NULL, removed->paths.items[i],
+				removed->trashed.items[i]);
+	}
+
+	free_string_array(removed->paths.items, removed->paths.nitems);
+	free_string_array(removed->trashed.items, removed->trashed.nitems);
+	removed->paths = (strlist_t){};
+	removed->trashed = (strlist_t){};
 }
 
 /* Command-line file name completion callback.  Returns completion start
@@ -187,8 +405,12 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 	}
 
 	char *is_dup = malloc(nfiles);
-	if(is_dup == NULL)
+	char *is_conflict = malloc(nfiles);
+	rename_marks_t marks = { .is_dup = is_dup, .is_conflict = is_conflict };
+	if(is_dup == NULL || is_conflict == NULL)
 	{
+		free(is_dup);
+		free(is_conflict);
 		free_string_array(files, nfiles);
 		show_error_msg("Memory Error", "Unable to allocate enough memory");
 		return 0;
@@ -199,7 +421,7 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 	const int from_file = (nlines == 0);
 	if(from_file)
 	{
-		list = fops_query_list(nfiles, files, &nlines, 0, &verify_list, is_dup);
+		list = fops_query_list(nfiles, files, &nlines, 0, &verify_list, &marks);
 	}
 
 	if(nlines == 0)
@@ -211,9 +433,10 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 		char *error_str = NULL;
 		/* If external editing was involved, verify_list() was run above. */
 		if(from_file ||
-				verify_list(files, nfiles, list, nlines, &error_str, is_dup))
+				verify_list(files, nfiles, list, nlines, &error_str, &marks))
 		{
-			const int renamed = perform_renaming(view, files, is_dup, nfiles, list);
+			const int renamed = perform_renaming(view, files, is_dup, is_conflict,
+					nfiles, list);
 			if(renamed >= 0)
 			{
 				ui_sb_msgf("%d item%s renamed", renamed, psuffix(renamed));
@@ -235,6 +458,7 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 	}
 	free_string_array(files, nfiles);
 	free(is_dup);
+	free(is_conflict);
 
 	return 1;
 }
@@ -272,11 +496,14 @@ static int
 verify_list(char *files[], int nfiles, char *names[], int nnames, char **error,
 		void *data)
 {
-	char *is_dup = data;
-	memset(is_dup, 0, nfiles);
+	rename_marks_t *const marks = data;
+	memset(marks->is_dup, 0, nfiles);
+	memset(marks->is_conflict, 0, nfiles);
 
 	int ok = fops_is_name_list_ok(nfiles, nnames, names, error)
-	      && fops_is_rename_list_ok(files, is_dup, nfiles, names, error);
+	      && fops_is_rename_list_ok(files, marks->is_dup, marks->is_conflict,
+	                                nfiles, names, error)
+	      && check_conflicts(files, names, nfiles, marks->is_conflict, error);
 
 	if(ok)
 	{
@@ -302,7 +529,88 @@ verify_list(char *files[], int nfiles, char *names[], int nnames, char **error,
 		}
 	}
 
+	if(ok)
+	{
+		strlist_t conflicts = {};
+		int i;
+		for(i = 0; i < nfiles; ++i)
+		{
+			if(marks->is_conflict[i])
+			{
+				conflicts.nitems = add_to_string_array(&conflicts.items,
+						conflicts.nitems, names[i]);
+			}
+		}
+
+		if(conflicts.nitems > 0 &&
+				!prompt_overwrite(conflicts.items, conflicts.nitems))
+		{
+			const char *suffix = psuffix(conflicts.nitems);
+			put_string(error, format_str("%d file%s not overwritten",
+						conflicts.nitems, suffix));
+			ok = 0;
+		}
+
+		free_string_array(conflicts.items, conflicts.nitems);
+	}
+
 	return ok;
+}
+
+/* Checks that removing existing files that are marked in is_conflict to make
+ * place for renamed files doesn't affect other renames.  Returns non-zero if
+ * so, otherwise zero is returned along with setting *error. */
+static int
+check_conflicts(char *files[], char *names[], int len, const char is_conflict[],
+		char **error)
+{
+	const char *const work_dir = flist_get_dir(curr_view);
+
+	int i;
+	for(i = 0; i < len; ++i)
+	{
+		if(!is_conflict[i])
+		{
+			continue;
+		}
+
+		char target[PATH_MAX + 1];
+		to_canonic_path(names[i], work_dir, target, sizeof(target));
+
+		int ok = is_overwritable(target, work_dir);
+
+		int j;
+		for(j = 0; j < len && ok; ++j)
+		{
+			char path[PATH_MAX + 1];
+			to_canonic_path(files[j], work_dir, path, sizeof(path));
+			if(is_in_subtree(path, target, /*include_root=*/0))
+			{
+				ok = 0;
+				break;
+			}
+
+			if(j != i && names[j][0] != '\0')
+			{
+				to_canonic_path(names[j], work_dir, path, sizeof(path));
+				if(is_in_subtree(path, target, /*include_root=*/0))
+				{
+					ok = 0;
+					break;
+				}
+			}
+		}
+
+		if(!ok)
+		{
+			char *escaped = escape_unreadable(names[i]);
+			put_string(error, format_str("Can't overwrite \"%s\"", escaped));
+			free(escaped);
+			return 0;
+		}
+	}
+
+	return 1;
 }
 
 /* Appends files inside of the specified path to the list of the length *len.
@@ -341,11 +649,13 @@ add_files_to_list(const char base[], const char path[], char *files[], int *len)
 }
 
 /* Renames files named files in current directory of the view to dst.  is_dup
- * marks elements that are in both lists.  Lengths of all lists must be equal to
- * len.  Returns number of renamed files. */
+ * marks elements that are in both lists.  is_conflict marks elements of dst
+ * that name existing files which should be overwritten.  Lengths of all lists
+ * must be equal to len.  Returns number of renamed files or -1 if renaming
+ * wasn't started. */
 static int
-perform_renaming(view_t *view, char *files[], char is_dup[], int len,
-		char *dst[])
+perform_renaming(view_t *view, char *files[], char is_dup[],
+		const char is_conflict[], int len, char *dst[])
 {
 	char undo_msg[MAX(10 + NAME_MAX, COMMAND_GROUP_INFO_LEN) + 1];
 	size_t undo_msg_len;
@@ -368,6 +678,14 @@ perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 		snprintf(undo_msg + undo_msg_len, sizeof(undo_msg) - undo_msg_len,
 				"%s to %s", files[i], dst[i]);
 		undo_msg_len += strlen(undo_msg + undo_msg_len);
+	}
+
+	removed_targets_t removed = {};
+	if(remove_targets(curr_dir, dst, is_conflict, len, &removed) != 0)
+	{
+		curr_stats.save_msg = 1;
+		free_string_array(orig_names, len);
+		return -1;
 	}
 
 	un_group_open(undo_msg);
@@ -394,6 +712,7 @@ perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 			{
 				un_group_undo();
 			}
+			restore_targets(&removed);
 			show_error_msg("Rename", "Failed to perform temporary rename");
 			curr_stats.save_msg = 1;
 			free_string_array(orig_names, len);
@@ -449,6 +768,9 @@ perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 	}
 
 	un_group_close();
+
+	/* Bring back replaced files whose renames have failed. */
+	restore_targets(&removed);
 
 	free_string_array(orig_names, len);
 	return renamed;

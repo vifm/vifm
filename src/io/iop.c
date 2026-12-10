@@ -331,6 +331,11 @@ iop_cp_internal(io_args_t *args)
 			{
 				return IO_RES_SUCCEEDED;
 			}
+
+			if(io_before_overwrite(args, dst) != 0)
+			{
+				return IO_RES_FAILED;
+			}
 		}
 
 		utf16_src = utf8_to_utf16(src);
@@ -382,6 +387,13 @@ iop_cp_internal(io_args_t *args)
 		{
 			(void)ioe_errlst_append(&args->result.errors, src, IO_ERR_UNKNOWN,
 					"Failed to get symbolic link target");
+			return IO_RES_FAILED;
+		}
+
+		/* Only symbolic links get replaced by iop_ln(). */
+		if(crs != IO_CRS_FAIL && is_symlink(dst) &&
+				io_before_overwrite(args, dst) != 0)
+		{
 			return IO_RES_FAILED;
 		}
 
@@ -447,6 +459,16 @@ iop_cp_internal(io_args_t *args)
 							"Error while closing source file");
 				}
 				return IO_RES_SUCCEEDED;
+			}
+
+			if(io_before_overwrite(args, dst) != 0)
+			{
+				if(in != NULL && fclose(in) != 0)
+				{
+					(void)ioe_errlst_append(&args->result.errors, src, errno,
+							"Error while closing source file");
+				}
+				return IO_RES_FAILED;
 			}
 		}
 

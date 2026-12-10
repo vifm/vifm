@@ -85,6 +85,21 @@ typedef struct
 }
 io_cancellation_t;
 
+/* Type for hook that is invoked right before overwriting an existing file (it
+ * might move the file out of the way).  The cancellation is that of the current
+ * operation.  Should return zero if overwriting can proceed and non-zero
+ * otherwise. */
+typedef int (*io_overwrite_hook)(void *arg, const char path[],
+		const io_cancellation_t *cancellation);
+
+/* Overwrite handling settings for I/O operations. */
+typedef struct
+{
+	io_overwrite_hook hook; /* Hook to call before overwriting a file. */
+	void *arg;              /* Parameter for the hook. */
+}
+io_overwrite_t;
+
 struct io_args_t
 {
 	union
@@ -137,6 +152,10 @@ struct io_args_t
 	/* File overwrite confirmation callback.  Set to NULL to silently
 	 * overwrite. */
 	io_confirm confirm;
+
+	/* Handling of files that are about to be overwritten (after confirmation).
+	 * Hook can be NULL. */
+	io_overwrite_t overwrite;
 
 	/* Set to NULL to do not use estimates. */
 	struct ioeta_estim_t *estim;

@@ -566,6 +566,8 @@ i                                              *vifm-i*
 cw                                             *vifm-cw*
     change word is used to rename a file or files.  If multiple files are
     selected, behaves as |vifm-:rename| command run without arguments.
+    Renaming a single file to a name of an existing file asks whether the
+    existing file should be overwritten (see |vifm-name-conflicts|).
 
 cW                                             *vifm-cW*
     change WORD is used to change only name of file (without extension).
@@ -2479,6 +2481,11 @@ order using the '.' operator.  Any whitespace is ignored.
     recursively in subdirectories.  See |vifm-ext-rename|.
 :[range]rename name1 name2...
     rename each of selected files to a corresponding name.
+
+    For both forms, if some of new names match names of existing files that
+    aren't renamed themselves, Vifm asks whether those files should be
+    overwritten.  Overwritten files are moved to |vifm-trash| (or removed if
+    |vifm-'trash'| is off).
 
                                                *vifm-:restart*
 :restart
@@ -4770,6 +4777,22 @@ trash common trash directory on failure.
 
 Will attempt to create the directory if it does not exist.
 
+                                               *vifm-'trashonoverwrite'*
+trashonoverwrite
+type: boolean
+default: false
+
+When set along with |vifm-'trash'|, files that get overwritten by copying,
+moving or putting files (see |vifm-name-conflicts| and "!" of |vifm-:copy|
+and |vifm-:move|) are moved to |vifm-trash| directory instead of being removed
+permanently.  This includes files which are replaced while merging
+directories.  If a file can't be moved to trash, it's not overwritten.  If an
+operation fails or gets cancelled, trashed files whose places weren't taken
+are moved back.
+
+Files trashed by background operations aren't registered in the trash and
+thus can't be restored automatically (same as for background deletion).
+
                                                *vifm-'timeoutlen'* *vifm-'tm'*
 timeoutlen tm
 type: integer
@@ -6759,6 +6782,9 @@ The second scenario uses deletion (|vifm-d|) operations for moving files
 to trash directory and |vifm-:empty| command-line command to purge all
 previously deleted files.
 
+Files that are about to be overwritten can also be moved to trash, see
+|vifm-'trashonoverwrite'|.
+
 Deletion and put operations depend on registers, which can point to files in
 trash directory.  Normally, there are no nonexistent files in registers, but
 vifm doesn't keep track of modifications under trash directory, so one
@@ -6819,6 +6845,10 @@ Notes:
   - The conflict dialog appears for |vifm-:put|, |vifm-p|, |vifm-P|,
     |vifm-al| and |vifm-rl| commands.
   - Conflict resolution choices apply only to the current operation.
+  - Overwritten files are moved to trash if |vifm-'trashonoverwrite'| is set.
+  - Renaming a file via |vifm-cw|, |vifm-cW| or |vifm-:rename| to a name of an
+    existing file shows a dialog with overwrite option, which moves existing
+    file to trash (or removes it if |vifm-'trash'| is off).
 
 --------------------------------------------------------------------------------
 *vifm-file-copying*

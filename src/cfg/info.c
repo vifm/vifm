@@ -2334,6 +2334,8 @@ store_global_options(JSON_Object *root)
 				escape_spaces(cfg.time_format)));
 	append_dstr(options, format_str("timeoutlen=%d", cfg.timeout_len));
 	append_dstr(options, format_str("%strash", cfg.use_trash ? "" : "no"));
+	append_dstr(options, format_str("%strashonoverwrite",
+				cfg.trash_on_overwrite ? "" : "no"));
 	append_dstr(options, format_str("tuioptions=%s",
 			escape_spaces(vle_opts_get("tuioptions", OPT_GLOBAL))));
 	append_dstr(options, format_str("uioptions=%s",
