@@ -94,6 +94,17 @@
 	noctty (ex-winghostty) and ghostty-windows), building on the introduced
 	Sixel support.  Patch by Sergei Khorev (a.k.a. khorser).
 
+	Added 'trashonoverwrite' option (off by default) to move files that get
+	overwritten by copying, moving or putting files to trash instead of
+	removing them permanently.
+
+	Added overwrite option to the dialog on renaming a file via cw or cW to a
+	name of an existing file.  Overwritten file is moved to trash.
+
+	:rename now asks whether existing files should be overwritten instead of
+	reporting an error when new names match names of existing files.
+	Overwritten files are moved to trash.
+
 	Updated utf8proc to v2.12.0.
 
 	Made documentation on which :commands can have comments a bit more

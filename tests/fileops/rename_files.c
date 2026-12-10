@@ -23,6 +23,7 @@
 
 static void broken_link_name(const char prompt[], const char filename[],
 		fo_prompt_cb cb, void *cb_arg, fo_complete_cmd_func complete);
+static char options_prompt_abort(const custom_prompt_t *details);
 static int allow_move_dlg_cb(const char type[], const char title[],
 		const char message[]);
 static int deny_move_dlg_cb(const char type[], const char title[],
@@ -201,10 +202,11 @@ TEST(rename_to_broken_symlink_name, IF(not_windows))
 
 	populate_dir_list(&lwin, 0);
 	lwin.list_pos = 0;
-	fops_init(&broken_link_name, NULL);
+	fops_init(&broken_link_name, &options_prompt_abort);
 	fops_rename_current(&lwin, 0);
 	restore_cwd(saved_cwd);
 	saved_cwd = save_cwd();
+	fops_init(NULL, NULL);
 
 	assert_success(unlink(SANDBOX_PATH "/a-file"));
 	assert_success(unlink(SANDBOX_PATH "/broken-link"));
@@ -215,6 +217,12 @@ broken_link_name(const char prompt[], const char filename[], fo_prompt_cb cb,
 		void *cb_arg, fo_complete_cmd_func complete)
 {
 	cb("broken-link", cb_arg);
+}
+
+static char
+options_prompt_abort(const custom_prompt_t *details)
+{
+	return '\x03';
 }
 
 TEST(file_list_can_be_edited_including_long_fnames, IF(not_windows))

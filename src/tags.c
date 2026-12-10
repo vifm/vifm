@@ -148,6 +148,7 @@ const char *tags[] = {
 	"vifm-'to'",
 	"vifm-'trash'",
 	"vifm-'trashdir'",
+	"vifm-'trashonoverwrite'",
 	"vifm-'ts'",
 	"vifm-'tuioptions'",
 	"vifm-'uioptions'",

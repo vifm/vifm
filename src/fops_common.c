@@ -863,8 +863,8 @@ fops_check_moves_on_rename(int count, char *list[], char *files[], char **error)
 }
 
 int
-fops_is_rename_list_ok(char *files[], char is_dup[], int len, char *list[],
-		char **error)
+fops_is_rename_list_ok(char *files[], char is_dup[], char is_conflict[],
+		int len, char *list[], char **error)
 {
 	int i;
 	const char *const work_dir = flist_get_dir(curr_view);
@@ -889,7 +889,11 @@ fops_is_rename_list_ok(char *files[], char is_dup[], int len, char *list[],
 
 		if(j >= len && check_result == 0)
 		{
-			break;
+			if(is_conflict == NULL)
+			{
+				break;
+			}
+			is_conflict[i] = 1;
 		}
 		update_string(error, NULL);
 	}

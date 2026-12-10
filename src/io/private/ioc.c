@@ -18,6 +18,10 @@
 
 #include "ioc.h"
 
+#include <stddef.h> /* NULL */
+
+#include "ioe.h"
+
 int
 io_cancelled(const io_args_t *args)
 {
@@ -28,6 +32,21 @@ int
 cancelled(const io_cancellation_t *info)
 {
 	return info->hook != NULL && info->hook(info->arg);
+}
+
+int
+io_before_overwrite(io_args_t *args, const char path[])
+{
+	const io_overwrite_t *const overwrite = &args->overwrite;
+	if(overwrite->hook == NULL ||
+			overwrite->hook(overwrite->arg, path, &args->cancellation) == 0)
+	{
+		return 0;
+	}
+
+	(void)ioe_errlst_append(&args->result.errors, path, IO_ERR_UNKNOWN,
+			"Failed to preserve file before overwriting it");
+	return 1;
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */

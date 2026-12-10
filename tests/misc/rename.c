@@ -238,7 +238,7 @@ TEST(rename_list_checks)
 	char dup[ARRAY_LEN(files)] = {};
 	char *error = NULL;
 
-	assert_true(fops_is_rename_list_ok(files, dup, ARRAY_LEN(list), list,
+	assert_true(fops_is_rename_list_ok(files, dup, NULL, ARRAY_LEN(list), list,
 				&error));
 	assert_string_equal(NULL, error);
 	free(error);
@@ -264,7 +264,8 @@ TEST(rename_list_checks_normalized_paths)
 	assert_success(chdir(SANDBOX_PATH));
 	create_dir("ccc");
 
-	assert_true(fops_is_rename_list_ok(src, dup, ARRAY_LEN(dst), dst, &error));
+	assert_true(fops_is_rename_list_ok(src, dup, NULL, ARRAY_LEN(dst), dst,
+				&error));
 	assert_string_equal(NULL, error);
 
 	assert_int_equal(2, fops_check_moves_on_rename(ARRAY_LEN(dst), src, dst,

@@ -208,6 +208,13 @@ ior_mv(io_args_t *args)
 		confirmed = 1;
 	}
 
+	if(crs == IO_CRS_REPLACE_FILES && path_exists(dst, NODEREF) &&
+			!is_case_change(src, dst) && is_file(src) && is_file(dst) &&
+			io_before_overwrite(args, dst) != 0)
+	{
+		return IO_RES_FAILED;
+	}
+
 	if(os_rename(src, dst) == 0)
 	{
 		ioeta_update(args->estim, src, dst, 1, 0);
@@ -339,6 +346,13 @@ mv_replacing_files(io_args_t *args)
 
 	if(!has_atomic_file_replace() && is_file(dst))
 	{
+		/* This removes the file regardless of the type of the source, so the hook
+		 * might not have been called by ior_mv(). */
+		if(io_before_overwrite(args, dst) != 0)
+		{
+			return IO_RES_FAILED;
+		}
+
 		io_args_t rm_args = {
 			.arg1.path = dst,
 
@@ -439,6 +453,7 @@ cp_mv_visitor(const char full_path[], VisitAction action, void *param, int cp,
 
 					.cancellation = cp_args->cancellation,
 					.confirm = cp_args->confirm,
+					.overwrite = cp_args->overwrite,
 					.estim = cp_args->estim,
 
 					.result = cp_args->result,

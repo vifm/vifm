@@ -644,7 +644,9 @@ handle file (even if it's an executable and 'runexec' option is set).
 .TP
 .BI cw
 change word is used to rename a file or files.  If multiple files are selected,
-behaves as :rename command run without arguments.
+behaves as :rename command run without arguments.  Renaming a single file to a
+name of an existing file asks whether the existing file should be overwritten
+(see "Name conflicts" section below).
 .TP
 .BI cW
 change WORD is used to change only name of file (without extension).
@@ -2909,6 +2911,10 @@ recursively in subdirectories.  See "External Renaming" section.
 .TP
 .BI ":[range]rename name1 name2..."
 rename each of selected files to a corresponding name.
+
+For both forms, if some of new names match names of existing files that aren't
+renamed themselves, Vifm asks whether those files should be overwritten.
+Overwritten files are moved to trash (or removed if 'trash' is off).
 .TP
 .BI "                                         :restart"
 .TP
@@ -5677,6 +5683,21 @@ trash common trash directory on failure.
 Will attempt to create the directory if it does not exist.  See
 "Trash directory" section below.
 .TP
+.BI 'trashonoverwrite'
+type: boolean
+.br
+default: false
+.br
+When set along with 'trash', files that get overwritten by copying, moving or
+putting files (see "Name conflicts" section below and "!" of :copy and :move)
+are moved to trash directory instead of being removed permanently.  This
+includes files which are replaced while merging directories.  If a file can't
+be moved to trash, it's not overwritten.  If an operation fails or gets
+cancelled, trashed files whose places weren't taken are moved back.
+
+Files trashed by background operations aren't registered in the trash and thus
+can't be restored automatically (same as for background deletion).
+.TP
 .BI "'tuioptions' 'to'"
 type: charset
 .br
@@ -8023,6 +8044,9 @@ operations in case of different partitions or remote drives mounted locally.
 The second scenario uses deletion ("d") operations for moving files to trash
 directory and :empty command-line command to purge all previously deleted files.
 
+Files that are about to be overwritten can also be moved to trash, see
+\(aqtrashonoverwrite\(aq option.
+
 Deletion and put operations depend on registers, which can point to files in
 trash directory.  Normally, there are no nonexistent files in registers, but
 vifm doesn't keep track of modifications under trash directory, so one
@@ -8081,6 +8105,10 @@ Notes:
 
   - The conflict dialog appears for :put, p, P, al and rl commands.
   - Conflict resolution choices apply only to the current operation.
+  - Overwritten files are moved to trash if 'trashonoverwrite' is set.
+  - Renaming a file via cw, cW or :rename to a name of an existing file shows a
+    dialog with overwrite option, which moves existing file to trash (or removes
+    it if \(aqtrash\(aq is off).
 .\" ---------------------------------------------------------------------------
 .SH File copying
 .\" ---------------------------------------------------------------------------

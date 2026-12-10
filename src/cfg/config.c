@@ -127,6 +127,7 @@ cfg_init(void)
 	cfg.vi_x_command = strdup("");
 	cfg.vi_x_cmd_bg = 0;
 	cfg.use_trash = 1;
+	cfg.trash_on_overwrite = 0;
 	cfg.use_term_multiplexer = 0;
 	cfg.use_vim_help = 0;
 

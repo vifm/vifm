@@ -126,6 +126,7 @@ typedef struct ops_t
 	int use_system_calls;  /* Copy of 'syscalls' option value. */
 	int fast_file_cloning; /* Copy of part of 'iooptions' option value. */
 	int data_sync;         /* Copy of part of 'iooptions' option value. */
+	int trash_on_overwrite; /* Whether 'trash' and 'trashonoverwrite' are on. */
 	int shell_type;        /* Copy of curr_stats.shell_type */
 
 	/* Pointers to user-interaction functions. */
@@ -168,6 +169,20 @@ void * ops_flags(DataFlags flags);
  * Returns status. */
 OpsResult perform_operation(OPS op, ops_t *ops, void *data, const char src[],
 		const char dst[]);
+
+/* Checks whether files that are about to be overwritten during the ops should
+ * be moved to trash.  The ops can be NULL, in which case nothing is trashed.
+ * Returns non-zero if so, otherwise zero is returned. */
+int ops_trash_on_overwrite(const ops_t *ops);
+
+/* Moves file or directory that is about to be overwritten to a trash
+ * directory.  The ops can be NULL.  Returns newly allocated path of the file
+ * inside trash or NULL on error. */
+char * ops_trash_file(ops_t *ops, const char path[]);
+
+/* Moves file trashed by ops_trash_file() back unless its original location got
+ * occupied.  The ops can be NULL. */
+void ops_untrash_file(ops_t *ops, const char path[], const char trashed[]);
 
 #endif /* VIFM__OPS_H__ */
 

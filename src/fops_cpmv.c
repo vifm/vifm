@@ -140,6 +140,8 @@ fops_cpmv(view_t *view, char *list[], int nlines, CopyMoveLikeOp op, int flags)
 		const char *dst = (custom_fnames ? list[i] : entry->name);
 		int err, from_trash;
 		int skipped = 0;
+		int failed = 0;
+		char *trashed = NULL;
 
 		get_full_path_of(entry, sizeof(src_full), src_full);
 		from_trash = trash_has_path(src_full);
@@ -160,8 +162,21 @@ fops_cpmv(view_t *view, char *list[], int nlines, CopyMoveLikeOp op, int flags)
 			}
 			else if(force && !from_trash)
 			{
-				void *flags = ops_flags(DF_NONE);
-				(void)perform_operation(OP_REMOVESL, NULL, flags, dst_full, NULL);
+				if(ops_trash_on_overwrite(ops))
+				{
+					trashed = ops_trash_file(ops, dst_full);
+					if(trashed == NULL)
+					{
+						show_error_msgf("Can't replace a file",
+								"Failed to trash a file:\n%s", dst_full);
+						failed = 1;
+					}
+				}
+				else
+				{
+					void *flags = ops_flags(DF_NONE);
+					(void)perform_operation(OP_REMOVESL, NULL, flags, dst_full, NULL);
+				}
 			}
 		}
 
@@ -179,6 +194,10 @@ fops_cpmv(view_t *view, char *list[], int nlines, CopyMoveLikeOp op, int flags)
 			/* Nothing to do for this path. */
 			err = 0;
 		}
+		else if(failed)
+		{
+			err = 1;
+		}
 		else if(op == CMLO_MOVE)
 		{
 			err = fops_mv_file(entry->name, entry->origin, dst, dst_dir, OP_MOVE, 1,
@@ -192,6 +211,13 @@ fops_cpmv(view_t *view, char *list[], int nlines, CopyMoveLikeOp op, int flags)
 		{
 			err = cp_file(entry->origin, dst_dir, entry->name, dst, op, 1, ops,
 					0, deep);
+		}
+
+		if(trashed != NULL)
+		{
+			/* Bring replaced file back if nothing has taken its place. */
+			ops_untrash_file(ops, dst_full, trashed);
+			free(trashed);
 		}
 
 		ops_advance(ops, err == 0);
@@ -666,6 +692,7 @@ static void
 cpmv_file_in_bg(ops_t *ops, const char src[], const char dst[], int move,
 		int force, int skip, int deep, int from_trash, const char dst_dir[])
 {
+	char *trashed = NULL;
 	char dst_full[PATH_MAX + 1];
 	snprintf(dst_full, sizeof(dst_full), "%s/%s", dst_dir, dst);
 	if(path_exists(dst_full, NODEREF))
@@ -677,8 +704,19 @@ cpmv_file_in_bg(ops_t *ops, const char src[], const char dst[], int move,
 
 		if(force && !from_trash)
 		{
-			void *flags = ops_flags(DF_NO_CANCEL);
-			(void)perform_operation(OP_REMOVESL, NULL, flags, dst_full, NULL);
+			if(ops_trash_on_overwrite(ops))
+			{
+				trashed = ops_trash_file(ops, dst_full);
+				if(trashed == NULL)
+				{
+					return;
+				}
+			}
+			else
+			{
+				void *flags = ops_flags(DF_NO_CANCEL);
+				(void)perform_operation(OP_REMOVESL, NULL, flags, dst_full, NULL);
+			}
 		}
 	}
 
@@ -689,6 +727,13 @@ cpmv_file_in_bg(ops_t *ops, const char src[], const char dst[], int move,
 	else
 	{
 		(void)cp_file_f(src, dst_full, CMLO_COPY, 1, 1, ops, 0, deep);
+	}
+
+	if(trashed != NULL)
+	{
+		/* Bring replaced file back if nothing has taken its place. */
+		ops_untrash_file(ops, dst_full, trashed);
+		free(trashed);
 	}
 }
 

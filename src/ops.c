@@ -49,6 +49,7 @@
 #include "utils/macros.h"
 #include "utils/path.h"
 #include "utils/str.h"
+#include "utils/string_array.h"
 #include "utils/utils.h"
 #include "background.h"
 #include "bmarks.h"
@@ -80,6 +81,15 @@ typedef enum
 }
 ConflictAction;
 
+/* State of moving files that are being overwritten to trash. */
+typedef struct
+{
+	ops_t *ops;        /* Operation that overwrites files (can be NULL). */
+	strlist_t paths;   /* Original paths of trashed files. */
+	strlist_t trashed; /* Paths of trashed files inside trash. */
+}
+trashing_t;
+
 /* Type of function that implements single operation. */
 typedef OpsResult (*op_func)(ops_t *ops, void *data, const char src[],
 		const char dst[]);
@@ -98,6 +108,8 @@ static OpsResult op_copya(ops_t *ops, void *data, const char src[],
 		const char dst[]);
 static OpsResult op_cp(ops_t *ops, void *data, const char src[],
 		const char dst[], ConflictAction conflict_action);
+static OpsResult cp_internal(ops_t *ops, void *data, const char src[],
+		const char dst[], ConflictAction conflict_action, trashing_t *trashing);
 static OpsResult op_move(ops_t *ops, void *data, const char src[],
 		const char dst[]);
 static OpsResult op_movef(ops_t *ops, void *data, const char src[],
@@ -106,7 +118,22 @@ static OpsResult op_movea(ops_t *ops, void *data, const char src[],
 		const char dst[]);
 static OpsResult op_mv(ops_t *ops, void *data, const char src[],
 		const char dst[], ConflictAction conflict_action);
+static OpsResult mv_internal(ops_t *ops, void *data, const char src[],
+		const char dst[], ConflictAction conflict_action, trashing_t *trashing);
 static IoCrs ca_to_crs(ConflictAction conflict_action);
+static int trash_cmd_conflicts(trashing_t *trashing, const char src[],
+		const char dst[], int deep);
+static int trash_conflicts(trashing_t *trashing, const char src[],
+		const char dst[], int deep);
+static int trash_hook(void *arg, const char path[],
+		const io_cancellation_t *cancellation);
+static int trashing_add(trashing_t *trashing, const char path[]);
+static void trashing_remember(trashing_t *trashing, const char path[],
+		char trashed[]);
+static void trashing_finish(trashing_t *trashing);
+static char * gen_trash_path(const char path[]);
+static char * trash_nested(ops_t *ops, const char path[],
+		const io_cancellation_t *cancellation);
 static OpsResult op_chown(ops_t *ops, void *data, const char src[],
 		const char dst[]);
 static OpsResult op_chgrp(ops_t *ops, void *data, const char src[],
@@ -200,6 +227,7 @@ ops_alloc(OPS main_op, int bg, const char descr[], const char base_dir[],
 	ops->use_system_calls = cfg.use_system_calls;
 	ops->fast_file_cloning = cfg.fast_file_cloning;
 	ops->data_sync = cfg.data_sync;
+	ops->trash_on_overwrite = (cfg.use_trash && cfg.trash_on_overwrite);
 	ops->shell_type = curr_stats.shell_type;
 
 	ops->choose = choose;
@@ -512,6 +540,30 @@ static OpsResult
 op_cp(ops_t *ops, void *data, const char src[], const char dst[],
 		ConflictAction conflict_action)
 {
+	if(conflict_action != CA_OVERWRITE || !ops_trash_on_overwrite(ops))
+	{
+		return cp_internal(ops, data, src, dst, conflict_action, NULL);
+	}
+
+	const int deep_copy = ((data_flags(data) & DF_DEEP_COPY) != 0);
+
+	OpsResult result = OPS_FAILED;
+	trashing_t trashing = { .ops = ops };
+	if(ops_uses_syscalls(ops) ||
+			trash_cmd_conflicts(&trashing, src, dst, deep_copy) == 0)
+	{
+		result = cp_internal(ops, data, src, dst, conflict_action, &trashing);
+	}
+	trashing_finish(&trashing);
+	return result;
+}
+
+/* Implementation of op_cp().  Non-NULL trashing enables moving files that are
+ * overwritten by system calls to trash.  Returns status. */
+static OpsResult
+cp_internal(ops_t *ops, void *data, const char src[], const char dst[],
+		ConflictAction conflict_action, trashing_t *trashing)
+{
 	const int cancellable = ((data_flags(data) & DF_NO_CANCEL) == 0);
 	const int deep_copy = ((data_flags(data) & DF_DEEP_COPY) != 0);
 	const int fast_file_cloning = (ops == NULL)
@@ -602,6 +654,11 @@ op_cp(ops_t *ops, void *data, const char src[], const char dst[],
 			.deep_copying = deep_copy,
 		},
 	};
+	if(trashing != NULL)
+	{
+		args.overwrite.hook = &trash_hook;
+		args.overwrite.arg = trashing;
+	}
 	return exec_io_op(ops, &ior_cp, &args, cancellable);
 }
 
@@ -634,6 +691,28 @@ op_movea(ops_t *ops, void *data, const char src[], const char dst[])
 static OpsResult
 op_mv(ops_t *ops, void *data, const char src[], const char dst[],
 		ConflictAction conflict_action)
+{
+	if(conflict_action != CA_OVERWRITE || !ops_trash_on_overwrite(ops))
+	{
+		return mv_internal(ops, data, src, dst, conflict_action, NULL);
+	}
+
+	OpsResult result = OPS_FAILED;
+	trashing_t trashing = { .ops = ops };
+	if(ops_uses_syscalls(ops) ||
+			trash_cmd_conflicts(&trashing, src, dst, /*deep=*/0) == 0)
+	{
+		result = mv_internal(ops, data, src, dst, conflict_action, &trashing);
+	}
+	trashing_finish(&trashing);
+	return result;
+}
+
+/* Implementation of op_mv().  Non-NULL trashing enables moving files that are
+ * overwritten by system calls to trash.  Returns status. */
+static OpsResult
+mv_internal(ops_t *ops, void *data, const char src[], const char dst[],
+		ConflictAction conflict_action, trashing_t *trashing)
 {
 	const int cancellable = ((data_flags(data) & DF_NO_CANCEL) == 0);
 
@@ -702,6 +781,11 @@ op_mv(ops_t *ops, void *data, const char src[], const char dst[],
 				.data_sync = (ops == NULL ? cfg.data_sync : ops->data_sync),
 			},
 		};
+		if(trashing != NULL)
+		{
+			args.overwrite.hook = &trash_hook;
+			args.overwrite.arg = trashing;
+		}
 
 		result = exec_io_op(ops, &ior_mv, &args, cancellable);
 	}
@@ -730,6 +814,266 @@ ca_to_crs(ConflictAction conflict_action)
 	}
 	assert(0 && "Unhandled conflict action.");
 	return IO_CRS_FAIL;
+}
+
+/* Moves to trash files that would be overwritten by copying or moving src to
+ * dst using external commands.  Returns zero on success, otherwise non-zero is
+ * returned. */
+static int
+trash_cmd_conflicts(trashing_t *trashing, const char src[], const char dst[],
+		int deep)
+{
+#ifndef _WIN32
+	/* cp and mv put source inside of destination if it's a directory. */
+	if(is_dir(dst))
+	{
+		char *const target = join_paths(dst, get_last_path_component(src));
+		const int error = trash_conflicts(trashing, src, target, deep);
+		free(target);
+		return error;
+	}
+#endif
+
+	return trash_conflicts(trashing, src, dst, deep);
+}
+
+/* Moves to trash files at dst that would be overwritten by files from src,
+ * descending into directories that would be merged.  Returns zero on success,
+ * otherwise non-zero is returned. */
+static int
+trash_conflicts(trashing_t *trashing, const char src[], const char dst[],
+		int deep)
+{
+	struct stat src_st, dst_st;
+	if((deep ? os_stat : os_lstat)(src, &src_st) != 0 ||
+			os_lstat(dst, &dst_st) != 0)
+	{
+		/* Nothing to overwrite. */
+		return 0;
+	}
+
+	const int src_dir = S_ISDIR(src_st.st_mode);
+	const int dst_dir = S_ISDIR(dst_st.st_mode);
+	if(!src_dir && !dst_dir)
+	{
+		return trashing_add(trashing, dst);
+	}
+	if(!src_dir || !dst_dir)
+	{
+		/* Mismatch of file types results in an error, not in an overwrite. */
+		return 0;
+	}
+
+	DIR *const dir = os_opendir(src);
+	if(dir == NULL)
+	{
+		return 0;
+	}
+
+	int error = 0;
+	struct dirent *d;
+	while(error == 0 && (d = os_readdir(dir)) != NULL)
+	{
+		if(is_builtin_dir(d->d_name))
+		{
+			continue;
+		}
+
+		char *const src_path = join_paths(src, d->d_name);
+		char *const dst_path = join_paths(dst, d->d_name);
+		error = trash_conflicts(trashing, src_path, dst_path, deep);
+		free(dst_path);
+		free(src_path);
+	}
+	os_closedir(dir);
+
+	return error;
+}
+
+/* Implementation of overwrite hook for I/O modules that moves files to trash.
+ * Returns zero on success, otherwise non-zero is returned. */
+static int
+trash_hook(void *arg, const char path[],
+		const io_cancellation_t *cancellation)
+{
+	trashing_t *const trashing = arg;
+
+	/* The file is a leftover of a failed attempt to overwrite the original,
+	 * which is already in trash. */
+	if(is_in_string_array(trashing->paths.items, trashing->paths.nitems, path))
+	{
+		return 0;
+	}
+
+	char *const trashed = trash_nested(trashing->ops, path, cancellation);
+	if(trashed == NULL)
+	{
+		return 1;
+	}
+
+	trashing_remember(trashing, path, trashed);
+	return 0;
+}
+
+/* Moves file to trash before running an operation and remembers where it went.
+ * Returns zero on success, otherwise non-zero is returned. */
+static int
+trashing_add(trashing_t *trashing, const char path[])
+{
+	char *const trashed = ops_trash_file(trashing->ops, path);
+	if(trashed == NULL)
+	{
+		return 1;
+	}
+
+	trashing_remember(trashing, path, trashed);
+	return 0;
+}
+
+/* Records that file at the path was moved to trash as trashed.  Takes ownership
+ * of trashed.  Failing to remember the file isn't an error, it just won't be
+ * restored if the operation fails. */
+static void
+trashing_remember(trashing_t *trashing, const char path[], char trashed[])
+{
+	const int n = trashing->paths.nitems;
+	if(add_to_string_array(&trashing->paths.items, n, path) != n + 1)
+	{
+		free(trashed);
+		return;
+	}
+	if(put_into_string_array(&trashing->trashed.items, n, trashed) != n + 1)
+	{
+		free(trashing->paths.items[n]);
+		free(trashed);
+		return;
+	}
+
+	trashing->paths.nitems = n + 1;
+	trashing->trashed.nitems = n + 1;
+}
+
+/* Restores trashed files whose original location wasn't occupied (because the
+ * operation has failed or was cancelled) and frees resources of the
+ * trashing. */
+static void
+trashing_finish(trashing_t *trashing)
+{
+	int i;
+	for(i = 0; i < trashing->paths.nitems; ++i)
+	{
+		ops_untrash_file(trashing->ops, trashing->paths.items[i],
+				trashing->trashed.items[i]);
+	}
+
+	free_string_array(trashing->paths.items, trashing->paths.nitems);
+	free_string_array(trashing->trashed.items, trashing->trashed.nitems);
+}
+
+int
+ops_trash_on_overwrite(const ops_t *ops)
+{
+	return (ops != NULL && ops->trash_on_overwrite);
+}
+
+char *
+ops_trash_file(ops_t *ops, const char path[])
+{
+	char *const trashed = gen_trash_path(path);
+	if(trashed == NULL)
+	{
+		return NULL;
+	}
+
+	/* This goes through the regular move to respect 'syscalls', to be cancellable
+	 * and to account for progress just like deletion to trash does. */
+	void *flags = ops_flags(DF_NONE);
+	const OpsResult result = perform_operation(OP_MOVE, ops, flags, path,
+			trashed);
+
+	/* Like with deletion, external command might report success on
+	 * cancellation. */
+	if(result != OPS_SUCCEEDED || path_exists(path, NODEREF))
+	{
+		free(trashed);
+		return NULL;
+	}
+	return trashed;
+}
+
+void
+ops_untrash_file(ops_t *ops, const char path[], const char trashed[])
+{
+	if(!path_exists(path, NODEREF))
+	{
+		/* Not cancellable, because this is often done right after an operation got
+		 * cancelled and cancellation request is still active at this point. */
+		void *flags = ops_flags(DF_NO_CANCEL);
+		(void)perform_operation(OP_MOVE, ops, flags, trashed, path);
+	}
+}
+
+/* Generates path inside trash for a file at the path.  Returns newly allocated
+ * string or NULL if the file can't be trashed. */
+static char *
+gen_trash_path(const char path[])
+{
+	if(trash_is_at_path(path) || trash_has_path(path))
+	{
+		return NULL;
+	}
+
+	char dir[strlen(path) + 1];
+	copy_str(dir, sizeof(dir), path);
+	remove_last_path_component(dir);
+
+	return trash_gen_path(dir, get_last_path_component(path));
+}
+
+/* Moves file to trash while an I/O operation of the ops is in progress (from
+ * its overwrite hook).  perform_operation() can't be used here as it isn't
+ * reentrant: it resets state of the outer operation (current ops and UI
+ * cancellation) and would mess up its progress estimates.  Cancellation of the
+ * outer operation is respected.  Returns newly allocated path of the file
+ * inside trash or NULL on error. */
+static char *
+trash_nested(ops_t *ops, const char path[],
+		const io_cancellation_t *cancellation)
+{
+	char *const trashed = gen_trash_path(path);
+	if(trashed == NULL)
+	{
+		return NULL;
+	}
+
+	io_args_t args = {
+		.arg1.src = path,
+		.arg2.dst = trashed,
+		.arg3.crs = IO_CRS_FAIL,
+		.arg4 = {
+			.fast_file_cloning = 1,
+			.data_sync = (ops == NULL ? cfg.data_sync : ops->data_sync),
+		},
+
+		.cancellation = *cancellation,
+	};
+	ioe_errlst_init(&args.result.errors);
+	const IoRes result = ior_mv(&args);
+	ioe_errlst_free(&args.result.errors);
+
+	if(result != IO_RES_SUCCEEDED || path_exists(path, NODEREF))
+	{
+		free(trashed);
+		return NULL;
+	}
+
+	/* Trash and bookmarks aren't safe to update from background threads. */
+	if(!ops_runs_in_bg(ops))
+	{
+		trash_file_moved(path, trashed);
+		bmarks_file_moved(path, trashed);
+	}
+	return trashed;
 }
 
 static OpsResult

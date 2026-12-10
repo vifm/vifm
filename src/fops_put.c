@@ -72,6 +72,7 @@ static void update_cursor_position(view_t *view);
 static int put_next(int force);
 static int unprocessed_dirs_present(void);
 TSTATIC OpsResult merge_dirs(const char src[], const char dst[], ops_t *ops);
+static int remove_dst(const char path[], char **trashed);
 static int handle_clashing(int move, const char src[], const char dst[]);
 static int can_append(const char src[], const char dst[]);
 static void prompt_what_to_do(const char fname[], const char caused_by[]);
@@ -578,6 +579,7 @@ put_next(int force)
 	int success;
 	int merge;
 	int clashing_op = 0;
+	char *trashed = NULL;
 
 	/* TODO: refactor this function (put_next()) */
 
@@ -660,12 +662,11 @@ put_next(int force)
 					}
 				}
 
-				if(!clashing_op &&
-						perform_operation(OP_REMOVESL, put_confirm.ops, ops_flags(DF_NONE),
-							dst_buf, NULL) != OPS_SUCCEEDED)
+				if(!clashing_op && remove_dst(dst_buf, &trashed) != 0)
 				{
-					show_error_msgf("Can't replace a file",
-							"Failed to remove a file:\n%s", dst_buf);
+					show_error_msgf("Can't replace a file", "Failed to %s a file:\n%s",
+							ops_trash_on_overwrite(put_confirm.ops) ? "trash" : "remove",
+							dst_buf);
 					return 0;
 				}
 				/* Schedule view update to reflect changes in UI. */
@@ -774,8 +775,7 @@ put_next(int force)
 					unique_dst) == OPS_SUCCEEDED);
 		if(success)
 		{
-			success = (perform_operation(OP_REMOVESL, put_confirm.ops, flags, dst_buf,
-						NULL) == OPS_SUCCEEDED);
+			success = (remove_dst(dst_buf, &trashed) == 0);
 		}
 		if(success)
 		{
@@ -787,6 +787,13 @@ put_next(int force)
 	{
 		success = (perform_operation(op, put_confirm.ops, flags,
 					src_buf, dst_buf) == OPS_SUCCEEDED);
+	}
+
+	if(trashed != NULL)
+	{
+		/* Bring replaced file back if nothing has taken its place. */
+		ops_untrash_file(put_confirm.ops, dst_buf, trashed);
+		free(trashed);
 	}
 
 	ops_advance(put_confirm.ops, success);
@@ -952,6 +959,24 @@ merge_dirs(const char src[], const char dst[], ops_t *ops)
 	}
 
 	return result;
+}
+
+/* Removes destination file to make place for a new one or moves it to trash if
+ * that's enabled.  Sets *trashed to path inside trash or to NULL.  Returns zero
+ * on success, otherwise non-zero is returned. */
+static int
+remove_dst(const char path[], char **trashed)
+{
+	*trashed = NULL;
+
+	if(ops_trash_on_overwrite(put_confirm.ops))
+	{
+		*trashed = ops_trash_file(put_confirm.ops, path);
+		return (*trashed == NULL);
+	}
+
+	return perform_operation(OP_REMOVESL, put_confirm.ops, ops_flags(DF_NONE),
+			path, NULL) != OPS_SUCCEEDED;
 }
 
 /* Goes through the rest of files in the register to see whether they are inside
