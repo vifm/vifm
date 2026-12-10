@@ -14,7 +14,7 @@
 #include <stddef.h> /* NULL */
 #include <stdio.h> /* FILE fclose() fopen() fread() remove() */
 #include <stdlib.h> /* free() malloc() */
-#include <string.h> /* memset() strcpy() strdup() */
+#include <string.h> /* memset() strcmp() strcpy() strdup() */
 
 #include "../../src/cfg/config.h"
 #include "../../src/compat/os.h"
@@ -23,6 +23,7 @@
 #include "../../src/engine/options.h"
 #include "../../src/engine/var.h"
 #include "../../src/engine/variables.h"
+#include "../../src/int/file_magic.h"
 #include "../../src/ui/color_manager.h"
 #include "../../src/ui/column_view.h"
 #include "../../src/ui/ui.h"
@@ -639,6 +640,26 @@ int
 have_cat(void)
 {
 	return (find_cmd_in_path("cat", 0, NULL) == 0);
+}
+
+int
+have_mime_type_detection(void)
+{
+	const char *text_file = TEST_DATA_PATH "/read/dos-line-endings";
+	const char *binary_file = TEST_DATA_PATH "/read/binary-data";
+	if(!path_exists(text_file, NODEREF) || !path_exists(binary_file, NODEREF))
+	{
+		assert_fail("Failed to check for mime-type detection against test files!");
+	}
+
+	return get_mimetype(text_file, 0) != NULL
+	    && strcmp(get_mimetype(binary_file, 0), "text/plain") != 0;
+}
+
+int
+no_mime_type_detection(void)
+{
+	return !have_mime_type_detection();
 }
 
 void

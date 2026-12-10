@@ -155,41 +155,41 @@ TEST(desktop_handlers, IF(parsing_desktop_files))
 	create_dir(SANDBOX_PATH "/files");
 	make_file(SANDBOX_PATH "/files/file.txt", "some text\n");
 
-	/* Can't test desktop files without knowing mime type. */
+	/* Can't test desktop files without knowing mime type and
+	 * parsing_desktop_files() checks for them, but check here too. */
 	const char *mime = get_mimetype(SANDBOX_PATH "/files/file.txt", 0);
-	if(mime != NULL)
-	{
-		char desktop[256];
-		snprintf(desktop, sizeof(desktop),
-				"[Desktop Entry]\nName=DesktopProg\nExec=desktop-prog %%f\n"
-				"MimeType=%s;\n", mime);
-		make_file(SANDBOX_PATH "/applications/vifm-test.desktop", desktop);
+	assert_non_null(mime);
 
-		char xdg_home[PATH_MAX + 1];
-		make_abs_path(xdg_home, sizeof(xdg_home), SANDBOX_PATH, "", cwd);
-		env_set("XDG_DATA_HOME", xdg_home);
+	char desktop[256];
+	snprintf(desktop, sizeof(desktop),
+			"[Desktop Entry]\nName=DesktopProg\nExec=desktop-prog %%f\n"
+			"MimeType=%s;\n", mime);
+	make_file(SANDBOX_PATH "/applications/vifm-test.desktop", desktop);
 
-		make_abs_path(lwin.curr_dir, sizeof(lwin.curr_dir), SANDBOX_PATH, "files",
-				cwd);
-		populate_dir_list(&lwin, 0);
+	char xdg_home[PATH_MAX + 1];
+	make_abs_path(xdg_home, sizeof(xdg_home), SANDBOX_PATH, "", cwd);
+	env_set("XDG_DATA_HOME", xdg_home);
 
-		/* Only desktop handlers. */
-		assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
-		check_desktop_items();
-		(void)vle_keys_exec(WK_ESC);
+	make_abs_path(lwin.curr_dir, sizeof(lwin.curr_dir), SANDBOX_PATH, "files",
+			cwd);
+	populate_dir_list(&lwin, 0);
 
-		/* Both kinds of handlers. */
-		assert_success(cmds_dispatch1("filetype file.txt cat", &lwin,
-					CIT_COMMAND));
-		assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
-		assert_true(menu_get_current()->len >= 2);
-		assert_true(ends_with(menu_get_current()->items[0], " cat"));
-		check_desktop_items();
-		(void)vle_keys_exec(WK_ESC);
+	/* Only desktop handlers. */
+	assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
+	check_desktop_items();
+	(void)vle_keys_exec(WK_ESC);
 
-		env_remove("XDG_DATA_HOME");
-		remove_file(SANDBOX_PATH "/applications/vifm-test.desktop");
-	}
+	/* Both kinds of handlers. */
+	assert_success(cmds_dispatch1("filetype file.txt cat", &lwin,
+				CIT_COMMAND));
+	assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
+	assert_true(menu_get_current()->len >= 2);
+	assert_true(ends_with(menu_get_current()->items[0], " cat"));
+	check_desktop_items();
+	(void)vle_keys_exec(WK_ESC);
+
+	env_remove("XDG_DATA_HOME");
+	remove_file(SANDBOX_PATH "/applications/vifm-test.desktop");
 
 	remove_file(SANDBOX_PATH "/files/file.txt");
 	remove_dir(SANDBOX_PATH "/files");
@@ -281,7 +281,7 @@ static int
 parsing_desktop_files(void)
 {
 #ifdef ENABLE_DESKTOP_FILES
-	return 1;
+	return have_mime_type_detection();
 #else
 	return 0;
 #endif

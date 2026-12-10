@@ -140,6 +140,12 @@ int regular_unix_user(void);
  * so, otherwise zero is returned. */
 int have_cat(void);
 
+/* Whether there is some source of mime-types that behaves in a sensible way. */
+int have_mime_type_detection(void);
+
+/* The inverse of have_mime_type_detection(). */
+int no_mime_type_detection(void);
+
 struct matcher_t;
 
 /* Changes *matcher to have the value of the expr.  The operation is assumed to

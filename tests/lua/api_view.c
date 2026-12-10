@@ -20,9 +20,6 @@
 
 #include "asserts.h"
 
-static int has_mime_type_detection(void);
-static int has_no_mime_type_detection(void);
-
 static vlua_t *vlua;
 static line_stats_t *stats;
 
@@ -452,12 +449,12 @@ TEST(vifmview_loadcustom)
 	assert_string_equal("..", lwin.dir_entry[0].name);
 }
 
-TEST(vifmview_entry_mimetype_unavailable, IF(has_no_mime_type_detection))
+TEST(vifmview_entry_mimetype_unavailable, IF(no_mime_type_detection))
 {
 	GLUA_EQ(vlua, "nil", "print(vifm.currview():entry(2):mimetype())");
 }
 
-TEST(vifmview_entry_mimetype, IF(has_mime_type_detection))
+TEST(vifmview_entry_mimetype, IF(have_mime_type_detection))
 {
 	make_abs_path(lwin.curr_dir, sizeof(lwin.curr_dir), SANDBOX_PATH, "", NULL);
 	lwin.dir_entry[1].origin = SANDBOX_PATH;
@@ -466,18 +463,6 @@ TEST(vifmview_entry_mimetype, IF(has_mime_type_detection))
 	GLUA_EQ(vlua, "text/plain", "print(vifm.currview():entry(2):mimetype())");
 
 	remove_file(SANDBOX_PATH "/file1");
-}
-
-static int
-has_mime_type_detection(void)
-{
-	return get_mimetype(TEST_DATA_PATH "/read/dos-line-endings", 0) != NULL;
-}
-
-static int
-has_no_mime_type_detection(void)
-{
-	return has_mime_type_detection() == 0;
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */

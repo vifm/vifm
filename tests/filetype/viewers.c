@@ -10,7 +10,6 @@
 #include "../../src/status.h"
 #include "../../src/utils/str.h"
 #include "../../src/utils/string_array.h"
-#include "test.h"
 
 static ExistsIn prog1_available(const char name[]);
 static ExistsIn prog2_available(const char name[]);
@@ -96,7 +95,7 @@ TEST(multiple_viewers)
 	free_string_array(viewers.items, viewers.nitems);
 }
 
-TEST(pattern_list, IF(has_mime_type_detection))
+TEST(pattern_list, IF(have_mime_type_detection))
 {
 	char cmd[1024];
 

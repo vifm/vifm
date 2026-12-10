@@ -275,6 +275,8 @@ $(BUILD)test-support/stic/stic.h.gch: test-support/stic/stic.h \
                                     | $(BUILD)test-support/stic
 	$(CC) -c -o $@ $(CFLAGS) $<
 
+$(tests_lib_obj): CFLAGS += -DTEST_DATA_PATH='"$(TEST_DATA_PATH)"'
+
 $(tests_lib): $(BUILD)test-support/stic/stic.o $(tests_lib_obj) \
             | $(BUILD)
 	$(AR) cr $@ $^
