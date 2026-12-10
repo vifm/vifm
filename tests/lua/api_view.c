@@ -41,6 +41,8 @@ TEARDOWN_ONCE()
 
 SETUP()
 {
+	opt_handlers_setup();
+
 	vlua = vlua_init();
 
 	view_setup(&lwin);
@@ -63,6 +65,8 @@ TEARDOWN()
 	view_teardown(&rwin);
 
 	vlua_finish(vlua);
+
+	opt_handlers_teardown();
 }
 
 TEST(vifmview_properties)
@@ -108,7 +112,6 @@ TEST(vifmview_set_cursor_pos_in_normal_mode)
 TEST(vifmview_set_cursor_pos_in_visual_mode)
 {
 	modes_init();
-	opt_handlers_setup();
 
 	modvis_enter(VS_NORMAL);
 
@@ -125,13 +128,11 @@ TEST(vifmview_set_cursor_pos_in_visual_mode)
 
 	(void)vle_keys_exec_timed_out(WK_C_c);
 	vle_keys_reset();
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_set_cursor_pos_in_cmdline_mode)
 {
 	modes_init();
-	opt_handlers_setup();
 
 	modcline_enter(CLS_COMMAND, "");
 
@@ -144,14 +145,11 @@ TEST(vifmview_set_cursor_pos_in_cmdline_mode)
 
 	(void)vle_keys_exec_timed_out(WK_C_c);
 	vle_keys_reset();
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_set_cursor_pos_during_incsearch_from_normal_mode)
 {
 	modes_init();
-	opt_handlers_setup();
-	conf_setup();
 	cfg.inc_search = 1;
 
 	(void)vle_keys_exec_timed_out(WK_SLASH);
@@ -170,16 +168,12 @@ TEST(vifmview_set_cursor_pos_during_incsearch_from_normal_mode)
 
 	(void)vle_keys_exec_timed_out(WK_C_c);
 	cfg.inc_search = 0;
-	conf_teardown();
 	vle_keys_reset();
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_set_cursor_pos_during_incsearch_from_visual_mode)
 {
 	modes_init();
-	opt_handlers_setup();
-	conf_setup();
 	cfg.inc_search = 1;
 
 	(void)vle_keys_exec_timed_out(WK_v WK_SLASH);
@@ -205,9 +199,7 @@ TEST(vifmview_set_cursor_pos_during_incsearch_from_visual_mode)
 	(void)vle_keys_exec_timed_out(WK_C_c);
 	(void)vle_keys_exec_timed_out(WK_C_c);
 	cfg.inc_search = 0;
-	conf_teardown();
 	vle_keys_reset();
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_custom)
@@ -247,7 +239,6 @@ TEST(vifmview_select)
 TEST(vifmview_select_in_visual_mode)
 {
 	modes_init();
-	opt_handlers_setup();
 
 	/* Does nothing in visual non-amend mode. */
 
@@ -275,7 +266,6 @@ TEST(vifmview_select_in_visual_mode)
 
 	(void)vle_keys_exec_timed_out(WK_C_c);
 	vle_keys_reset();
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_unselect)
@@ -348,7 +338,6 @@ TEST(vifmview_entries)
 
 TEST(vifmview_focus)
 {
-	opt_handlers_setup();
 	columns_setup_column(SK_BY_NAME);
 	columns_setup_column(SK_BY_SIZE);
 
@@ -368,12 +357,10 @@ TEST(vifmview_focus)
 	tabs_only(&lwin);
 
 	columns_teardown();
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_gotopath)
 {
-	conf_setup();
 	make_abs_path(lwin.curr_dir, sizeof(lwin.curr_dir), TEST_DATA_PATH, "", NULL);
 
 	GLUA_EQ(vlua, "false", "print(vifm.currview():gotopath('rename/wrong'))");
@@ -383,13 +370,10 @@ TEST(vifmview_gotopath)
 
 	GLUA_EQ(vlua, "true", "print(vifm.currview():gotopath('aa'))");
 	assert_string_equal("aa", lwin.dir_entry[lwin.list_pos].name);
-
-	conf_teardown();
 }
 
 TEST(vifmview_loadcustom)
 {
-	opt_handlers_setup();
 	make_abs_path(lwin.curr_dir, sizeof(lwin.curr_dir), TEST_DATA_PATH, "rename",
 			NULL);
 
@@ -466,8 +450,6 @@ TEST(vifmview_loadcustom)
 	assert_int_equal(CV_REGULAR, lwin.custom.type);
 	assert_int_equal(1, lwin.list_rows);
 	assert_string_equal("..", lwin.dir_entry[0].name);
-
-	opt_handlers_teardown();
 }
 
 TEST(vifmview_entry_mimetype_unavailable, IF(has_no_mime_type_detection))
