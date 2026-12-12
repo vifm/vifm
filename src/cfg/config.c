@@ -263,6 +263,10 @@ cfg_init(void)
 	cfg.ext_prompt = EP_NONE;
 
 	cfg.hide_missing_progs = 0;
+
+	cfg.mime_sources[0] = MTS_GLIB;
+	cfg.mime_sources[1] = MTS_LIBMAGIC;
+	cfg.mime_sources[2] = MTS_FILE;
 }
 
 void

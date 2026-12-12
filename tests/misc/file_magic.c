@@ -15,12 +15,20 @@
 #include "../../src/utils/path.h"
 
 static void check_empty_file(const char fname[]);
-static int has_mime_type_detection_and_symlinks(void);
-static int has_mime_type_detection_and_can_test_cache(void);
-static int has_mime_type_detection(void);
-static int has_no_mime_type_detection(void);
+static int have_mime_type_detection_and_symlinks(void);
+static int have_mime_type_detection_and_can_test_cache(void);
 
-TEST(escaping_for_determining_mime_type, IF(has_mime_type_detection))
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
+
+TEST(escaping_for_determining_mime_type, IF(have_mime_type_detection))
 {
 	check_empty_file(SANDBOX_PATH "/start'end");
 	check_empty_file(SANDBOX_PATH "/start\"end");
@@ -28,7 +36,7 @@ TEST(escaping_for_determining_mime_type, IF(has_mime_type_detection))
 }
 
 TEST(mimetype_cache_can_be_invalidated,
-		IF(has_mime_type_detection_and_can_test_cache))
+		IF(have_mime_type_detection_and_can_test_cache))
 {
 	copy_file(TEST_DATA_PATH "/read/very-long-line", SANDBOX_PATH "/file");
 	assert_string_equal("text/plain", get_mimetype(SANDBOX_PATH "/file", 0));
@@ -42,7 +50,7 @@ TEST(mimetype_cache_can_be_invalidated,
 }
 
 TEST(relatively_large_file_name_does_not_crash,
-		IF(has_mime_type_detection_and_symlinks))
+		IF(have_mime_type_detection_and_symlinks))
 {
 	char *const saved_cwd = save_cwd();
 
@@ -72,8 +80,7 @@ TEST(relatively_large_file_name_does_not_crash,
 	assert_success(rmdir(SANDBOX_PATH "/A"));
 }
 
-TEST(empty_magic_handlers_on_no_mime_type_detection,
-		IF(has_no_mime_type_detection))
+TEST(empty_magic_handlers_on_no_mime_type_detection, IF(no_mime_type_detection))
 {
 	copy_file(TEST_DATA_PATH "/read/very-long-line", SANDBOX_PATH "/file");
 
@@ -97,40 +104,16 @@ check_empty_file(const char fname[])
 }
 
 static int
-has_mime_type_detection_and_symlinks(void)
+have_mime_type_detection_and_symlinks(void)
 {
-	return not_windows() && has_mime_type_detection();
+	return not_windows() && have_mime_type_detection();
 }
 
 static int
-has_mime_type_detection_and_can_test_cache(void)
+have_mime_type_detection_and_can_test_cache(void)
 {
 	/* There is something wrong with cache test specifically on AppVeyor. */
-	return (env_get("APPVEYOR") == NULL && has_mime_type_detection());
-}
-
-static int
-has_mime_type_detection(void)
-{
-	const char *text = get_mimetype(TEST_DATA_PATH "/read/two-lines", 0);
-	if(text == NULL || strcmp(text, "text/plain") != 0)
-	{
-		return 0;
-	}
-
-	const char *binary = get_mimetype(TEST_DATA_PATH "/read/binary_data", 0);
-	if(binary == NULL || strcmp(binary, "text/plain") == 0)
-	{
-		return 0;
-	}
-
-	return 1;
-}
-
-static int
-has_no_mime_type_detection(void)
-{
-	return has_mime_type_detection() == 0;
+	return (env_get("APPVEYOR") == NULL && have_mime_type_detection());
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */

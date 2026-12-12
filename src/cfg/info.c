@@ -2287,6 +2287,8 @@ store_global_options(JSON_Object *root)
 				escape_spaces(cfg.locate_prg)));
 	append_dstr(options, format_str("mediaprg=%s",
 				escape_spaces(cfg.media_prg)));
+	append_dstr(options, format_str("mimesources=%s",
+			escape_spaces(vle_opts_get("mimesources", OPT_GLOBAL))));
 	append_dstr(options, format_str("mintimeoutlen=%d", cfg.min_timeout_len));
 	append_dstr(options, format_str("%squickview",
 				curr_stats.preview.on ? "" : "no"));

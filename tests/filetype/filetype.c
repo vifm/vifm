@@ -8,7 +8,15 @@
 #include "../../src/filetype.h"
 #include "../../src/status.h"
 
-#include "test.h"
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
 
 TEST(one_pattern)
 {
@@ -194,7 +202,7 @@ TEST(existence_check)
 	assert_true(ft_assoc_exists(&filetypes, "{*.mp3},{*.flac}", "mplayer"));
 }
 
-TEST(pattern_list, IF(has_mime_type_detection))
+TEST(pattern_list, IF(have_mime_type_detection))
 {
 	char cmd[1024];
 

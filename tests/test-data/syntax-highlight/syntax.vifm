@@ -656,6 +656,7 @@ set extprompt
 set keepsel nokeepsel invkeepsel keepsel!
 set fileoptions
 set wildmode wim
+set mimesources
 
 " "echo" and "call" should be highlighted as :command
 " "chooseopt" should be highlighted as builtin function

@@ -1,4 +1,4 @@
-.TH VIFM 1 "1 December 2026" "vifm 0.15"
+.TH VIFM 1 "12 December 2026" "vifm 0.15"
 .\" ---------------------------------------------------------------------------
 .SH NAME
 .\" ---------------------------------------------------------------------------
@@ -4906,6 +4906,25 @@ scope: local
 .br
 When this option is set, directory view will be displayed in multiple
 cascading columns.  Ignores 'lsview'.
+.TP
+.BI 'mimesources'
+type: string list
+.br
+default: "glib,libmagic,file"
+.br
+
+Configures sources for querying mime-types of files and their priorities.  The
+first source that returns a value determines the result, which is why the
+order matters.  Possible sources:
+
+  item      meaning
+  glib      ask Glib for a mime-type
+  libmagic  ask `libmagic` for a mime-type
+  file      ask `file` executable for a mime-type (typically, uses `libmagic`)
+
+At most three values are accepted.  Values are deduplicated leaving only the
+first occurrence of a given source.  All sources are accepted regardless
+whether they were enabled at build time or not.
 .TP
 .BI 'mintimeoutlen'
 type: integer

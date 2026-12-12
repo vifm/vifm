@@ -1,6 +1,6 @@
 " vifm syntax file
 " Maintainer:  xaizek <xaizek@posteo.net>
-" Last Change: November 9, 2026
+" Last Change: December 12, 2026
 " Inspired By: Vim syntax file by Dr. Charles E. Campbell, Jr.
 
 if exists('b:current_syntax')
@@ -164,8 +164,8 @@ syntax keyword vifmOption contained aproposprg autocd autochpos caseoptions
 		\ fillchars fcs findprg followlinks fusehome gdefault grepprg histcursor
 		\ history hi hloptions hlsearch hls iec ignorecase ic iooptions incsearch is
 		\ keepsel laststatus lines locateprg ls lsoptions lsview mediaprg
-		\ milleroptions millerview mintimeoutlen mouse navoptions number nu
-		\ numberwidth nuw previewoptions previewprg quickview relativenumber rnu
+		\ milleroptions millerview mimesources mintimeoutlen mouse navoptions number
+		\ nu numberwidth nuw previewoptions previewprg quickview relativenumber rnu
 		\ rulerformat ruf runexec scrollbind scb scrolloff sessionoptions ssop so
 		\ sort sortgroups sortorder sortnumbers shell sh shellflagcmd shcf shortmess
 		\ shm showtabline stal sizefmt slowfs smartcase scs statusline stl

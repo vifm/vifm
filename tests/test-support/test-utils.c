@@ -14,7 +14,7 @@
 #include <stddef.h> /* NULL */
 #include <stdio.h> /* FILE fclose() fopen() fread() remove() */
 #include <stdlib.h> /* free() malloc() */
-#include <string.h> /* memset() strcpy() strdup() */
+#include <string.h> /* memset() strcmp() strcpy() strdup() */
 
 #include "../../src/cfg/config.h"
 #include "../../src/compat/os.h"
@@ -23,6 +23,7 @@
 #include "../../src/engine/options.h"
 #include "../../src/engine/var.h"
 #include "../../src/engine/variables.h"
+#include "../../src/int/file_magic.h"
 #include "../../src/ui/color_manager.h"
 #include "../../src/ui/column_view.h"
 #include "../../src/ui/ui.h"
@@ -139,6 +140,10 @@ conf_setup(void)
 	char *error;
 	cfg.wild_inc = matcher_alloc_glob("", &error);
 	free(error);
+
+	cfg.mime_sources[0] = MTS_GLIB;
+	cfg.mime_sources[1] = MTS_LIBMAGIC;
+	cfg.mime_sources[2] = MTS_FILE;
 }
 
 void
@@ -181,6 +186,11 @@ conf_teardown(void)
 
 	matcher_free(cfg.wild_inc);
 	cfg.wild_inc = NULL;
+
+	/* This also lets have_mime_type_detection() catch misconfiguration. */
+	cfg.mime_sources[0] = MTS_NONE;
+	cfg.mime_sources[1] = MTS_NONE;
+	cfg.mime_sources[2] = MTS_NONE;
 }
 
 void
@@ -639,6 +649,33 @@ int
 have_cat(void)
 {
 	return (find_cmd_in_path("cat", 0, NULL) == 0);
+}
+
+int
+have_mime_type_detection(void)
+{
+	if(cfg.mime_sources[0] == MTS_NONE)
+	{
+		assert_fail("Mime-type sources are not configured!");
+		return 0;
+	}
+
+	const char *text_file = TEST_DATA_PATH "/read/dos-line-endings";
+	const char *binary_file = TEST_DATA_PATH "/read/binary-data";
+	if(!path_exists(text_file, NODEREF) || !path_exists(binary_file, NODEREF))
+	{
+		assert_fail("Failed to check for mime-type detection against test files!");
+		return 0;
+	}
+
+	return get_mimetype(text_file, 0) != NULL
+	    && strcmp(get_mimetype(binary_file, 0), "text/plain") != 0;
+}
+
+int
+no_mime_type_detection(void)
+{
+	return !have_mime_type_detection();
 }
 
 void
