@@ -16,6 +16,16 @@ static ExistsIn prog2_available(const char name[]);
 static ExistsIn nothing_available(const char name[]);
 static ExistsIn name_based_exists(const char name[]);
 
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
+
 TEST(null_if_nothing_set)
 {
 	assert_true(ft_get_viewer("file.version.tar.bz2") == NULL);

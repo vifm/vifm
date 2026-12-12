@@ -756,6 +756,68 @@ TEST(wildmode)
 	assert_false(cfg.wild_mode_longest);
 }
 
+TEST(mimesources)
+{
+	/* Default value. */
+	assert_failure(cmds_dispatch1("set mimesources", &lwin, CIT_COMMAND));
+	assert_int_equal(MTS_GLIB, cfg.mime_sources[0]);
+	assert_int_equal(MTS_LIBMAGIC, cfg.mime_sources[1]);
+	assert_int_equal(MTS_FILE, cfg.mime_sources[2]);
+
+	/* Clearing. */
+	assert_success(cmds_dispatch1("set mimesources=", &lwin, CIT_COMMAND));
+	assert_int_equal(MTS_NONE, cfg.mime_sources[0]);
+	assert_int_equal(MTS_NONE, cfg.mime_sources[1]);
+	assert_int_equal(MTS_NONE, cfg.mime_sources[2]);
+
+	/* Single value. */
+	assert_success(cmds_dispatch1("set mimesources=libmagic", &lwin,
+				CIT_COMMAND));
+	assert_int_equal(MTS_LIBMAGIC, cfg.mime_sources[0]);
+	assert_int_equal(MTS_NONE, cfg.mime_sources[1]);
+	assert_int_equal(MTS_NONE, cfg.mime_sources[2]);
+
+	/* Changing order. */
+	assert_success(cmds_dispatch1("set mimesources=file,glib,libmagic", &lwin,
+				CIT_COMMAND));
+	assert_int_equal(MTS_FILE, cfg.mime_sources[0]);
+	assert_int_equal(MTS_GLIB, cfg.mime_sources[1]);
+	assert_int_equal(MTS_LIBMAGIC, cfg.mime_sources[2]);
+
+	/* Too many values. */
+	ui_sb_msg("");
+	assert_failure(cmds_dispatch1("set mimesources=file,libmagic,glib,glib",
+				&lwin, CIT_COMMAND));
+	assert_string_equal("Too many values for 'mimesources' option, first extra: "
+			"'glib'", ui_sb_last());
+	/* Nothing was set due to the error. */
+	assert_int_equal(MTS_FILE, cfg.mime_sources[0]);
+	assert_int_equal(MTS_GLIB, cfg.mime_sources[1]);
+	assert_int_equal(MTS_LIBMAGIC, cfg.mime_sources[2]);
+
+	/* Incorrect value. */
+	ui_sb_msg("");
+	assert_failure(cmds_dispatch1("set mimesources=libmagic,file,bad", &lwin,
+				CIT_COMMAND));
+	assert_string_equal("Unknown value for 'mimesources' option: 'bad'",
+			ui_sb_last());
+	/* Nothing was set due to the error. */
+	assert_int_equal(MTS_FILE, cfg.mime_sources[0]);
+	assert_int_equal(MTS_GLIB, cfg.mime_sources[1]);
+	assert_int_equal(MTS_LIBMAGIC, cfg.mime_sources[2]);
+
+	/* Duplicated values. */
+	assert_success(cmds_dispatch1("set mimesources=libmagic,file,libmagic", &lwin,
+				CIT_COMMAND));
+	ui_sb_msg("");
+	assert_failure(cmds_dispatch1("set mimesources?", &lwin, CIT_COMMAND));
+	assert_string_equal("  mimesources=libmagic,file", ui_sb_last());
+	/* Nothing was set due to the error. */
+	assert_int_equal(MTS_LIBMAGIC, cfg.mime_sources[0]);
+	assert_int_equal(MTS_FILE, cfg.mime_sources[1]);
+	assert_int_equal(MTS_NONE, cfg.mime_sources[2]);
+}
+
 static void
 print_func(const char buf[], int offset, AlignType align,
 		const char full_column[], const format_info_t *info)

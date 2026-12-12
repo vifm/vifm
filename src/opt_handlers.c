@@ -96,6 +96,7 @@ static void init_lsoptions(optval_t *val);
 static void init_lsview(optval_t *val);
 static void init_milleroptions(optval_t *val);
 static void init_millerview(optval_t *val);
+static void init_mimesources(optval_t *val);
 static void init_mouse(optval_t *val);
 static void init_navoptions(optval_t *val);
 static void init_previewoptions(optval_t *val);
@@ -161,6 +162,7 @@ static void locateprg_handler(OPT_OP op, optval_t val);
 #ifndef _WIN32
 static void mediaprg_handler(OPT_OP op, optval_t val);
 #endif
+static void mimesources_handler(OPT_OP op, optval_t val);
 static void mintimeoutlen_handler(OPT_OP op, optval_t val);
 static void scroll_line_down(view_t *view);
 static void mouse_handler(OPT_OP op, optval_t val);
@@ -334,6 +336,14 @@ static const char *lsoptions_enum[][2] = {
 	{ "columncount:", "fixed number of columns to display or 0" },
 	{ "transposed",   "fill grid by column instead of by line" },
 };
+
+/* Possible values of 'mimesources'. */
+static const char *mimesources_vals[][2] = {
+	{ "glib",     "get mime-types from Glib" },
+	{ "libmagic", "get mime-types from libmagic" },
+	{ "file",     "get mime-types from file program" },
+};
+ARRAY_GUARD(mimesources_vals, ARRAY_LEN(cfg.mime_sources));
 
 /* Possible values of 'mouse'. */
 static const char *mouse_vals[][2] = {
@@ -772,6 +782,11 @@ options[] = {
 	  { .ref.str_val = &cfg.media_prg },
 	},
 #endif
+	{ "mimesources", "", "where to look up mime-types",
+	  OPT_STRLIST, ARRAY_LEN(mimesources_vals), mimesources_vals,
+	  &mimesources_handler, NULL,
+	  { .init = &init_mimesources },
+	},
 	{ "mintimeoutlen", "", "delay between input polls",
 	  OPT_INT, 0, NULL, &mintimeoutlen_handler, NULL,
 	  { .ref.int_val = &cfg.min_timeout_len },
@@ -1299,6 +1314,35 @@ static void
 init_millerview(optval_t *val)
 {
 	val->bool_val = curr_view->miller_view_g;
+}
+
+/* Initializes 'mimesources' option from the global state. */
+static void
+init_mimesources(optval_t *val)
+{
+	static char buf[32];
+
+	size_t len = 0;
+	buf[0] = '\0';
+
+	unsigned int i;
+	for(i = 0; i < ARRAY_LEN(cfg.mime_sources); ++i)
+	{
+		MimeTypeSource src = cfg.mime_sources[i];
+		if(src == MTS_NONE)
+		{
+			continue;
+		}
+
+		if(len != 0)
+		{
+			(void)sstrappendch(buf, &len, sizeof(buf), ',');
+		}
+		/* `- 1` is there because MTS_NONE is the first one. */
+		(void)sstrappend(buf, &len, sizeof(buf), mimesources_vals[src - 1][0]);
+	}
+
+	val->str_val = buf;
 }
 
 /* Initializes 'mouse' option from global state. */
@@ -2625,6 +2669,84 @@ scroll_line_down(view_t *view)
 		draw_dir_list(view);
 	}
 	wresize(view->win, view->window_rows, view->window_cols);
+}
+
+/* Handles updates of the 'mimesources' option. */
+static void
+mimesources_handler(OPT_OP op, optval_t val)
+{
+	char *new_val = strdup(val.str_val);
+	if(new_val == NULL)
+	{
+		goto exit;
+	}
+
+	MimeTypeSource sources[ARRAY_LEN(cfg.mime_sources)] = { MTS_NONE };
+
+	unsigned int i = 0;
+	char *part = new_val, *state = NULL;
+	while((part = split_and_get(part, ',', &state)) != NULL)
+	{
+		if(i >= ARRAY_LEN(sources))
+		{
+			vle_tb_append_linef(vle_err,
+					"Too many values for 'mimesources' option, first extra: '%s'", part);
+			break;
+		}
+
+		if(strcmp(part, "glib") == 0)
+		{
+			sources[i++] = MTS_GLIB;
+		}
+		else if(strcmp(part, "libmagic") == 0)
+		{
+			sources[i++] = MTS_LIBMAGIC;
+		}
+		else if(strcmp(part, "file") == 0)
+		{
+			sources[i++] = MTS_FILE;
+		}
+		else
+		{
+			vle_tb_append_linef(vle_err,
+					"Unknown value for 'mimesources' option: '%s'", part);
+			break;
+		}
+	}
+	free(new_val);
+
+	if(part != NULL)
+	{
+		goto exit;
+	}
+
+	/* Deduplicate to not use the same source more than once. */
+	unsigned int j = 0;
+	for(i = 0; i < ARRAY_LEN(sources); ++i)
+	{
+		unsigned int k = 0;
+		while(k < j && sources[k] != sources[j])
+		{
+			++k;
+		}
+
+		if(k == j)
+		{
+			sources[j++] = sources[i];
+		}
+	}
+	while(j < ARRAY_LEN(sources))
+	{
+		sources[j++] = MTS_NONE;
+	}
+
+	memcpy(cfg.mime_sources, sources, sizeof(sources));
+
+exit:
+	/* In case of an error, restore the previous value, otherwise reload the
+	 * option anyway to remove any duplicates. */
+	init_mimesources(&val);
+	vle_opts_assign("mimesources", val, OPT_GLOBAL);
 }
 
 /* Handles updates of the 'mouse' option. */

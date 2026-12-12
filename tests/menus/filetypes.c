@@ -39,11 +39,16 @@ SETUP_ONCE()
 	assert_non_null(get_cwd(cwd, sizeof(cwd)));
 
 	ft_init(&fake_prog_exists);
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
 }
 
 SETUP()
 {
-	conf_setup();
 	modes_init();
 	cmds_init();
 
@@ -62,7 +67,6 @@ SETUP()
 TEARDOWN()
 {
 	vle_keys_reset();
-	conf_teardown();
 
 	view_teardown(&lwin);
 	curr_view = NULL;

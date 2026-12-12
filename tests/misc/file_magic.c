@@ -18,6 +18,16 @@ static void check_empty_file(const char fname[]);
 static int have_mime_type_detection_and_symlinks(void);
 static int have_mime_type_detection_and_can_test_cache(void);
 
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
+
 TEST(escaping_for_determining_mime_type, IF(have_mime_type_detection))
 {
 	check_empty_file(SANDBOX_PATH "/start'end");

@@ -26,18 +26,23 @@ static line_stats_t *stats;
 SETUP_ONCE()
 {
 	stub_colmgr();
+	conf_setup();
 
 	stats = get_line_stats();
 }
 
 TEARDOWN_ONCE()
 {
+	conf_teardown();
+
 	curr_view = NULL;
 	other_view = NULL;
 }
 
 SETUP()
 {
+	/* Because of conf_setup() in SETUP_ONCE(). */
+	conf_teardown();
 	opt_handlers_setup();
 
 	vlua = vlua_init();
@@ -64,6 +69,9 @@ TEARDOWN()
 	vlua_finish(vlua);
 
 	opt_handlers_teardown();
+	/* Because both opt_handlers_teardown() and TEARDOWN_ONCE() call
+	 * conf_teardown(). */
+	conf_setup();
 }
 
 TEST(vifmview_properties)

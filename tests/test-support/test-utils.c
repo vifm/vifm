@@ -140,6 +140,10 @@ conf_setup(void)
 	char *error;
 	cfg.wild_inc = matcher_alloc_glob("", &error);
 	free(error);
+
+	cfg.mime_sources[0] = MTS_GLIB;
+	cfg.mime_sources[1] = MTS_LIBMAGIC;
+	cfg.mime_sources[2] = MTS_FILE;
 }
 
 void
@@ -182,6 +186,11 @@ conf_teardown(void)
 
 	matcher_free(cfg.wild_inc);
 	cfg.wild_inc = NULL;
+
+	/* This also lets have_mime_type_detection() catch misconfiguration. */
+	cfg.mime_sources[0] = MTS_NONE;
+	cfg.mime_sources[1] = MTS_NONE;
+	cfg.mime_sources[2] = MTS_NONE;
 }
 
 void
@@ -645,11 +654,18 @@ have_cat(void)
 int
 have_mime_type_detection(void)
 {
+	if(cfg.mime_sources[0] == MTS_NONE)
+	{
+		assert_fail("Mime-type sources are not configured!");
+		return 0;
+	}
+
 	const char *text_file = TEST_DATA_PATH "/read/dos-line-endings";
 	const char *binary_file = TEST_DATA_PATH "/read/binary-data";
 	if(!path_exists(text_file, NODEREF) || !path_exists(binary_file, NODEREF))
 	{
 		assert_fail("Failed to check for mime-type detection against test files!");
+		return 0;
 	}
 
 	return get_mimetype(text_file, 0) != NULL

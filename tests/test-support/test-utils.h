@@ -140,7 +140,9 @@ int regular_unix_user(void);
  * so, otherwise zero is returned. */
 int have_cat(void);
 
-/* Whether there is some source of mime-types that behaves in a sensible way. */
+/* Whether there is some source of mime-types that behaves in a sensible way.
+ * Depends on conf_setup() being called beforehand, asserts if it doesn't look
+ * like it. */
 int have_mime_type_detection(void);
 
 /* The inverse of have_mime_type_detection(). */

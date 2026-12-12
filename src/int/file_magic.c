@@ -96,15 +96,31 @@ get_mimetype(const char file[], int resolve_symlinks)
 		return mimetype;
 	}
 
-	if(get_glib_mimetype(file, mimetype, sizeof(mimetype)) == -1)
+	unsigned int i;
+	int result = -1;
+	for(i = 0; i < ARRAY_LEN(cfg.mime_sources) && result == -1; ++i)
 	{
-		if(get_magic_mimetype(file, mimetype, sizeof(mimetype)) == -1)
+		switch(cfg.mime_sources[i])
 		{
-			if(get_file_mimetype(file, mimetype, sizeof(mimetype)) == -1)
-			{
-				return NULL;
-			}
+			case MTS_NONE:
+				/* Enforcing grouping of such entries at the end doesn't seem necessary,
+				 * just skip all of them. */
+				break;
+			case MTS_GLIB:
+				result = get_glib_mimetype(file, mimetype, sizeof(mimetype));
+				break;
+			case MTS_LIBMAGIC:
+				result = get_magic_mimetype(file, mimetype, sizeof(mimetype));
+				break;
+			case MTS_FILE:
+				result = get_file_mimetype(file, mimetype, sizeof(mimetype));
+				break;
 		}
+	}
+
+	if(result == -1)
+	{
+		return NULL;
 	}
 
 	update_cache(mime_cache, file, mimetype, &filemon, cache_data);

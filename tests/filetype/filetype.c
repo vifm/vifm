@@ -8,6 +8,15 @@
 #include "../../src/filetype.h"
 #include "../../src/status.h"
 
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
 
 TEST(one_pattern)
 {

@@ -15,6 +15,16 @@ static void check_fast_globs(matcher_t *m);
 static void check_regexp(matcher_t *m);
 static int have_mime_type_detection_and_symlinks(void);
 
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
+
 TEST(empty_matcher_can_be_created)
 {
 	char *error;

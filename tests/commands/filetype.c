@@ -14,10 +14,19 @@
 static void check_filetype(void);
 static ExistsIn prog_exists(const char name[]);
 
+SETUP_ONCE()
+{
+	conf_setup();
+}
+
+TEARDOWN_ONCE()
+{
+	conf_teardown();
+}
+
 SETUP()
 {
 	cmds_init();
-	conf_setup();
 
 	view_setup(&lwin);
 	view_setup(&rwin);
@@ -31,7 +40,6 @@ TEARDOWN()
 	view_teardown(&lwin);
 	view_teardown(&rwin);
 
-	conf_teardown();
 	vle_cmds_reset();
 }
 

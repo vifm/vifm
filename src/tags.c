@@ -92,6 +92,7 @@ const char *tags[] = {
 	"vifm-'mediaprg'",
 	"vifm-'milleroptions'",
 	"vifm-'millerview'",
+	"vifm-'mimesources'",
 	"vifm-'mintimeoutlen'",
 	"vifm-'mouse'",
 	"vifm-'navoptions'",
