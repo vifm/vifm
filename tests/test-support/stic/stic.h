@@ -353,13 +353,16 @@ static void stic_fixture(void)
             }
         }
 
+        /* Set this early so that asserts in predicates name the correct
+         * test. */
+        stic_current_test_name = td->n;
+
         if((td->p != NULL && !td->p()) || (td->C && td->c < 1))
         {
             stic_skip_test(fixture_name, td->n);
             continue;
         }
 
-        stic_current_test_name = td->n;
         stic_current_test = td->t;
         stic_max_count = (td->C ? td->c : 1);
 
