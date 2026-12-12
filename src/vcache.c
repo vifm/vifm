@@ -85,6 +85,7 @@ static void compact_cache(void);
 static vcache_entry_t * new_cache_entry(void);
 TSTATIC void vcache_reset(size_t max_size);
 static void free_cache_entry(vcache_entry_t *centry);
+static void terminate_job(vcache_entry_t *centry);
 static int is_cache_match(const vcache_entry_t *centry, const char path[],
 		const char viewer[]);
 static int is_cache_valid(const vcache_entry_t *centry, const char path[],
@@ -120,13 +121,7 @@ vcache_finish(void)
 	size_t i;
 	for(i = 0U; i < DA_SIZE(cache); ++i)
 	{
-		if(cache[i]->job != NULL)
-		{
-			bg_job_cancel(cache[i]->job);
-			bg_job_terminate(cache[i]->job);
-			bg_job_decref(cache[i]->job);
-			cache[i]->job = NULL;
-		}
+		terminate_job(cache[i]);
 	}
 }
 
@@ -396,13 +391,24 @@ free_cache_entry(vcache_entry_t *centry)
 	centry->lines.items = NULL;
 	centry->lines.nitems = 0;
 
-	if(centry->job != NULL)
+	terminate_job(centry);
+}
+
+/* Terminates and finishes background job associated with the cache entry, if
+ * there is one. */
+static void
+terminate_job(vcache_entry_t *centry)
+{
+	if(centry->job == NULL)
 	{
-		bg_job_cancel(centry->job);
-		bg_job_terminate(centry->job);
-		bg_job_decref(centry->job);
-		centry->job = NULL;
+		return;
 	}
+
+	bg_job_cancel(centry->job);
+	bg_job_terminate(centry->job);
+	bg_job_decref(centry->job);
+
+	centry->job = NULL;
 }
 
 /* Checks whether cache entry matches specified file and viewer.  Returns
