@@ -873,7 +873,7 @@ schedule_a_rename(dir_entry_t *entry, const char new_fname[], int case_change,
 		 * different names, otherwise it is an error. */
 		if(!(case_change && !case_sensitive_paths(entry->origin)))
 		{
-			ui_sb_errf("File \"%s\" already exists", new_fname);
+			ui_sb_errf("Target \"%s\" already exists", new_fname);
 			return 1;
 		}
 	}
