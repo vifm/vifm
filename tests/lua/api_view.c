@@ -41,7 +41,8 @@ TEARDOWN_ONCE()
 
 SETUP()
 {
-	/* Because of conf_setup() in SETUP_ONCE(). */
+	/* Because of conf_setup() in both SETUP_ONCE() and opt_handlers_setup(),
+	 * which can lead to memory leaks. */
 	conf_teardown();
 	opt_handlers_setup();
 
@@ -69,8 +70,8 @@ TEARDOWN()
 	vlua_finish(vlua);
 
 	opt_handlers_teardown();
-	/* Because both opt_handlers_teardown() and TEARDOWN_ONCE() call
-	 * conf_teardown(). */
+	/* Because opt_handlers_teardown() calls conf_teardown() and mime-type
+	 * predicates need initialized configuration. */
 	conf_setup();
 }
 
