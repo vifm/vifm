@@ -182,7 +182,7 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 	/* No files to process. */
 	if(nfiles == 0)
 	{
-		ui_sb_msg("0 files renamed");
+		ui_sb_msg("0 items renamed");
 		return 1;
 	}
 
@@ -204,7 +204,7 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 
 	if(nlines == 0)
 	{
-		ui_sb_msg("0 files renamed");
+		ui_sb_msg("0 items renamed");
 	}
 	else
 	{

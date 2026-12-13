@@ -802,7 +802,7 @@ fops_clone(view_t *view, char *list[], int nlines, int force, int copies)
 		if(list == NULL)
 		{
 			free_string_array(marked, nmarked);
-			ui_sb_msg("0 files cloned");
+			ui_sb_msg("0 items cloned");
 			return 1;
 		}
 	}
