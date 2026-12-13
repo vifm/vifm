@@ -1314,13 +1314,13 @@ fops_free_ops(ops_t *ops)
 }
 
 int
-fops_mv_file(const char src[], const char src_dir[], const char dst[],
-		const char dst_dir[], OPS op, int cancellable, ops_t *ops)
+fops_mv_file(const char src[], const char src_base[], const char dst[],
+		const char dst_base[], OPS op, int cancellable, ops_t *ops)
 {
 	char full_src[PATH_MAX + 1], full_dst[PATH_MAX + 1];
 
-	to_canonic_path(src, src_dir, full_src, sizeof(full_src));
-	to_canonic_path(dst, dst_dir, full_dst, sizeof(full_dst));
+	to_canonic_path(src, src_base, full_src, sizeof(full_src));
+	to_canonic_path(dst, dst_base, full_dst, sizeof(full_dst));
 
 	return fops_mv_file_f(full_src, full_dst, op, 0, cancellable, ops);
 }
