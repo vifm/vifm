@@ -672,12 +672,6 @@ have_mime_type_detection(void)
 	    && strcmp(get_mimetype(binary_file, 0), "text/plain") != 0;
 }
 
-int
-no_mime_type_detection(void)
-{
-	return !have_mime_type_detection();
-}
-
 void
 try_enable_utf8_locale(void)
 {

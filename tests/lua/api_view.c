@@ -458,8 +458,12 @@ TEST(vifmview_loadcustom)
 	assert_string_equal("..", lwin.dir_entry[0].name);
 }
 
-TEST(vifmview_entry_mimetype_unavailable, IF(no_mime_type_detection))
+TEST(vifmview_entry_mimetype_unavailable)
 {
+	/* This clears the list of mime-type sources, emulating a mime-type detection
+	 * failure. */
+	conf_teardown();
+
 	GLUA_EQ(vlua, "nil", "print(vifm.currview():entry(2):mimetype())");
 }
 
