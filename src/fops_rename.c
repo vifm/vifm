@@ -182,7 +182,7 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 	/* No files to process. */
 	if(nfiles == 0)
 	{
-		ui_sb_msg("0 files renamed");
+		ui_sb_msg("0 items renamed");
 		return 1;
 	}
 
@@ -204,7 +204,7 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 
 	if(nlines == 0)
 	{
-		ui_sb_msg("0 files renamed");
+		ui_sb_msg("0 items renamed");
 	}
 	else
 	{
@@ -873,7 +873,7 @@ schedule_a_rename(dir_entry_t *entry, const char new_fname[], int case_change,
 		 * different names, otherwise it is an error. */
 		if(!(case_change && !case_sensitive_paths(entry->origin)))
 		{
-			ui_sb_errf("File \"%s\" already exists", new_fname);
+			ui_sb_errf("Target \"%s\" already exists", new_fname);
 			return 1;
 		}
 	}

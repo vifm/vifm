@@ -5,6 +5,10 @@
 # Reference: https://github.com/neovim/neovim/issues/9341
 unset ARGV0
 
+# Set APPDIR should it not be set, required for running AppImage without fuse
+# e.g with --appimage-extract and running the AppRun manually
+: "${APPDIR:=$(dirname "$(readlink -f "${0}")")}"
+
 # Load bundled libraries.  Avoid adding trailing `:` to $LD_LIBRARY_PATH when
 # its current value is empty, at least in one case it causes massive delays for
 # sshfuse.

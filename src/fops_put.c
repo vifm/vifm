@@ -185,7 +185,7 @@ fops_put_bg(view_t *view, int at, int reg_name, int move, int deep)
 		{
 			if(stroscmp(get_last_path_component(args->list[j]), dst_name) == 0)
 			{
-				ui_sb_errf("Two destination files have name \"%s\"", dst_name);
+				ui_sb_errf("Two targets have the same \"%s\" name", dst_name);
 				fops_free_bg_args(args);
 				return 1;
 			}
@@ -197,7 +197,7 @@ fops_put_bg(view_t *view, int at, int reg_name, int move, int deep)
 		if(!paths_are_equal(src, dst) && path_exists(dst, NODEREF))
 		{
 			char *escaped_dst = escape_unreadable(dst);
-			ui_sb_errf("File \"%s\" already exists", escaped_dst);
+			ui_sb_errf("Target \"%s\" already exists", escaped_dst);
 			free(escaped_dst);
 
 			fops_free_bg_args(args);
@@ -215,7 +215,7 @@ fops_put_bg(view_t *view, int at, int reg_name, int move, int deep)
 	{
 		fops_free_bg_args(args);
 
-		show_error_msg("Can't put files",
+		show_error_msg("Can't perform put",
 				"Failed to initiate background operation");
 	}
 
@@ -664,8 +664,8 @@ put_next(int force)
 						perform_operation(OP_REMOVESL, put_confirm.ops, ops_flags(DF_NONE),
 							dst_buf, NULL) != OPS_SUCCEEDED)
 				{
-					show_error_msgf("Can't replace a file",
-							"Failed to remove a file:\n%s", dst_buf);
+					show_error_msgf("Can't replace a target",
+							"Failed to remove path:\n%s", dst_buf);
 					return 0;
 				}
 				/* Schedule view update to reflect changes in UI. */
@@ -727,8 +727,7 @@ put_next(int force)
 		op = merge ? OP_COPYF : OP_COPY;
 	}
 
-	fops_progress_msg("Putting files", put_confirm.index,
-			put_confirm.reg->nfiles);
+	fops_progress_msg("Putting", put_confirm.index, put_confirm.reg->nfiles);
 
 	void *flags = ops_flags(put_confirm.deep ? DF_DEEP_COPY : DF_NONE);
 
@@ -1033,7 +1032,7 @@ handle_clashing(int move, const char src[], const char dst[])
 		int i;
 
 		show_error_msgf("Operation Warning",
-				"The following files got excluded from further processing:\n%s",
+				"The following paths got excluded from further processing:\n%s",
 				vle_tb_get_data(to_exclude));
 
 		for(i = put_confirm.index + 1; i < put_confirm.reg->nfiles; ++i)
@@ -1330,7 +1329,7 @@ make_conflict_prompt(const conflict_prompt_data_t *data, int max_w,
 	{
 		*block_center = 0;
 		char *text =
-			format_str("Same file is both source and destination:\n%s", pretty_src);
+			format_str("Source and destination are the same:\n%s", pretty_src);
 		free(pretty_src);
 		return text;
 	}

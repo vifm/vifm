@@ -182,8 +182,8 @@ void fops_free_ops(ops_t *ops);
 
 /* Adapter for fops_mv_file_f() that accepts paths broken into directory/file
  * parts. */
-int fops_mv_file(const char src[], const char src_dir[], const char dst[],
-		const char dst_dir[], OPS op, int cancellable, ops_t *ops);
+int fops_mv_file(const char src[], const char src_base[], const char dst[],
+		const char dst_base[], OPS op, int cancellable, ops_t *ops);
 
 /* Moves file from one location to another.  Returns zero on success, otherwise
  * non-zero is returned. */

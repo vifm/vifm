@@ -169,7 +169,7 @@ fops_delete(view_t *view, int reg, int use_trash)
 	{
 		int result;
 
-		fops_progress_msg("Deleting files", i++, nmarked_files);
+		fops_progress_msg("Deleting", i++, nmarked_files);
 		result = delete_file(entry, ops, reg, use_trash, 0);
 
 		if(result == 0 && entry_to_pos(view, entry) == view->list_pos)
@@ -215,7 +215,7 @@ fops_delete_entry(ops_t *ops, view_t *view, dir_entry_t *entry, int use_trash,
 		return;
 	}
 
-	fops_progress_msg("Deleting files", 0, 1);
+	fops_progress_msg("Deleting", 0, 1);
 	(void)delete_file(entry, ops, BLACKHOLE_REG_NAME, use_trash, nested);
 }
 
@@ -254,8 +254,8 @@ delete_file(dir_entry_t *entry, ops_t *ops, int reg, int use_trash, int nested)
 	}
 	else if(trash_has_path(full_path))
 	{
-		show_error_msgf("Skipping file deletion",
-				"File is already in trash: %s", full_path);
+		show_error_msgf("Skipping deletion",
+				"The path is already inside trash: %s", full_path);
 		result = -1;
 	}
 	else
@@ -346,8 +346,8 @@ fops_delete_bg(view_t *view, int use_trash)
 			}
 			else if(trash_has_path(full_file_path))
 			{
-				show_error_msgf("Skipping file deletion",
-						"File is already in trash: %s", full_file_path);
+				show_error_msgf("Skipping deletion",
+						"The path is already inside trash: %s", full_file_path);
 				fops_free_bg_args(args);
 				return 0;
 			}
@@ -557,7 +557,7 @@ list_files_to_retarget(view_t *view, int *len)
 
 		if(entry->type != FT_LINK)
 		{
-			ui_sb_errf("File is not a symbolic link: %s", path);
+			ui_sb_errf("Not a symbolic link: %s", path);
 			free_string_array(files, *len);
 			*len = -1;
 			return NULL;
@@ -580,12 +580,12 @@ retarget_one(view_t *view)
 
 	if(fentry_is_fake(entry))
 	{
-		ui_sb_err("Entry doesn't correspond to a file");
+		ui_sb_err("Entry doesn't correspond to anything on file-system");
 		return 1;
 	}
 	if(entry->type != FT_LINK)
 	{
-		ui_sb_err("File is not a symbolic link");
+		ui_sb_err("Not a symbolic link");
 		return 1;
 	}
 
@@ -802,7 +802,7 @@ fops_clone(view_t *view, char *list[], int nlines, int force, int copies)
 		if(list == NULL)
 		{
 			free_string_array(marked, nmarked);
-			ui_sb_msg("0 files cloned");
+			ui_sb_msg("0 items cloned");
 			return 1;
 		}
 	}
@@ -868,7 +868,7 @@ fops_clone(view_t *view, char *list[], int nlines, int force, int copies)
 			           : name;
 		}
 
-		fops_progress_msg("Cloning files", i, nmarked_files);
+		fops_progress_msg("Cloning", i, nmarked_files);
 
 		int j;
 		int err = 0;
@@ -1021,7 +1021,7 @@ fops_mkdirs(view_t *view, int at, char **names, int count, int create_parent)
 		to_canonic_path(names[i], dst_dir, full, sizeof(full));
 		if(path_exists(full, NODEREF))
 		{
-			ui_sb_errf("File \"%s\" already exists", names[i]);
+			ui_sb_errf("Target \"%s\" already exists", names[i]);
 			return 1;
 		}
 	}
@@ -1104,7 +1104,7 @@ fops_mkfiles(view_t *view, int at, char *names[], int count)
 		to_canonic_path(names[i], dst_dir, full, sizeof(full));
 		if(path_exists(full, NODEREF))
 		{
-			ui_sb_errf("File \"%s\" already exists", names[i]);
+			ui_sb_errf("Target \"%s\" already exists", names[i]);
 			return 1;
 		}
 	}
@@ -1459,7 +1459,7 @@ fops_chuser(void)
 {
 	if(mark_selection_or_current(curr_view) == 0)
 	{
-		show_error_msg("Change owner", "No files to process");
+		show_error_msg("Change owner", "Nothing to process");
 		return;
 	}
 	fops_line_prompt("New owner: ", "", &change_owner_cb, /*cb_arg=*/NULL,
@@ -1501,7 +1501,7 @@ fops_chgroup(void)
 {
 	if(mark_selection_or_current(curr_view) == 0)
 	{
-		show_error_msg("Change group", "No files to process");
+		show_error_msg("Change group", "Nothing to process");
 		return;
 	}
 	fops_line_prompt("New group: ", "", &change_group_cb, /*cb_arg=*/NULL,

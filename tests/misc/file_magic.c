@@ -80,8 +80,12 @@ TEST(relatively_large_file_name_does_not_crash,
 	assert_success(rmdir(SANDBOX_PATH "/A"));
 }
 
-TEST(empty_magic_handlers_on_no_mime_type_detection, IF(no_mime_type_detection))
+TEST(empty_magic_handlers_on_no_mime_type_detection)
 {
+	/* This clears the list of mime-type sources, emulating a mime-type detection
+	 * failure. */
+	conf_teardown();
+
 	copy_file(TEST_DATA_PATH "/read/very-long-line", SANDBOX_PATH "/file");
 
 	assert_null(get_mimetype(SANDBOX_PATH "/file", /*resolve_symlinks=*/1));

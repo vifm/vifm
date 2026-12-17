@@ -167,11 +167,11 @@ fops_cpmv(view_t *view, char *list[], int nlines, CopyMoveLikeOp op, int flags)
 
 		if(op == CMLO_COPY)
 		{
-			fops_progress_msg("Copying files", i, nmarked_files);
+			fops_progress_msg("Copying", i, nmarked_files);
 		}
 		else if(op == CMLO_MOVE)
 		{
-			fops_progress_msg("Moving files", i, nmarked_files);
+			fops_progress_msg("Moving", i, nmarked_files);
 		}
 
 		if(skipped)
@@ -255,7 +255,7 @@ fops_replace_entry(ops_t *ops, view_t *src, const dir_entry_t *src_entry,
 		fops_delete_entry(ops, dst, dst_entry, /*use_trash=*/1, /*nested=*/1);
 	}
 
-	fops_progress_msg("Copying files", ops->current, ops->total);
+	fops_progress_msg("Copying", ops->current, ops->total);
 
 	void *flags = ops_flags(DF_MAKE_PARENTS);
 	if(fops_active(ops) && !is_valid_dir(dst_dir) &&
@@ -365,7 +365,7 @@ fops_cpmv_bg(view_t *view, char *list[], int nlines, int move, int flags)
 	{
 		fops_free_bg_args(args);
 
-		show_error_msg("Can't process files",
+		show_error_msg("Can't perform the operation",
 				"Failed to initiate background operation");
 	}
 
