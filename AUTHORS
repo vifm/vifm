@@ -206,3 +206,6 @@ Vladimir Baranov exposed `os.remove()` in Lua.
 Maxim4711 provided a patch to make dispalaying Sixel on Windows Terminal work.
 
 Sergei Khorev (a.k.a. khorser) provided fixes and improvements for Windows.
+
+Alexander Gottweis (a.k.a. stablestud) made AppImage fully functional in an
+extracted form when AppRun is executed.
