@@ -61,7 +61,7 @@ static int get_glib_mimetype(const char filename[], char buf[], size_t buf_sz);
 static int get_magic_mimetype(const char filename[], char buf[], size_t buf_sz);
 static int get_file_mimetype(const char filename[], char buf[], size_t buf_sz);
 static assoc_records_t get_handlers(const char mime_type[]);
-#if !defined(_WIN32) && defined(ENABLE_DESKTOP_FILES)
+#ifndef _WIN32
 static void parse_app_dir(const char directory[], const char mime_type[],
 		assoc_records_t *result);
 #endif
@@ -69,7 +69,7 @@ static void parse_app_dir(const char directory[], const char mime_type[],
 assoc_records_t
 get_magic_handlers(const char file[])
 {
-	return get_handlers(get_mimetype(file, 1));
+	return get_handlers(cfg.desktop_files ? get_mimetype(file, 1) : NULL);
 }
 
 const char *
@@ -322,7 +322,7 @@ get_handlers(const char mime_type[])
 		return handlers;
 	}
 
-#if !defined(_WIN32) && defined(ENABLE_DESKTOP_FILES)
+#ifndef _WIN32
 	parse_app_dir("/usr/share/applications", mime_type, &handlers);
 	parse_app_dir("/usr/local/share/applications", mime_type, &handlers);
 
@@ -343,7 +343,7 @@ get_handlers(const char mime_type[])
 	return handlers;
 }
 
-#if !defined(_WIN32) && defined(ENABLE_DESKTOP_FILES)
+#ifndef _WIN32
 static void
 parse_app_dir(const char directory[], const char mime_type[],
 		assoc_records_t *result)

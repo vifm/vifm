@@ -57,10 +57,12 @@ fill_version_info(char **list, int include_stats)
 	list[x++] = strdup("Support of extended keys is off");
 #endif
 
+#ifndef _WIN32
 #ifdef ENABLE_DESKTOP_FILES
-	list[x++] = strdup("Parsing of .desktop files is enabled");
+	list[x++] = strdup("Parsing of .desktop files is enabled by default");
 #else
-	list[x++] = strdup("Parsing of .desktop files is disabled");
+	list[x++] = strdup("Parsing of .desktop files is disabled by default");
+#endif
 #endif
 
 #ifdef HAVE_GLIB

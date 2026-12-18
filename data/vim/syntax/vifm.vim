@@ -160,8 +160,9 @@ syntax match vifmHiGroups contained
 " Options
 syntax keyword vifmOption contained aproposprg autocd autochpos caseoptions
 		\ cdpath cd chaselinks classify columns co confirm cf cpoptions cpo
-		\ cvoptions deleteprg dotdirs dotfiles dirsize extprompt fastrun fileoptions
-		\ fillchars fcs findprg followlinks fusehome gdefault grepprg histcursor
+		\ cvoptions deleteprg desktopfiles dotdirs dotfiles dirsize extprompt
+		\ fastrun fileoptions fillchars fcs findprg followlinks fusehome gdefault
+		\ grepprg histcursor
 		\ history hi hloptions hlsearch hls iec ignorecase ic iooptions incsearch is
 		\ keepsel laststatus lines locateprg ls lsoptions lsview mediaprg
 		\ milleroptions millerview mimesources mintimeoutlen mouse navoptions number
@@ -177,7 +178,8 @@ syntax keyword vifmOption contained aproposprg autocd autochpos caseoptions
 
 " Disabled boolean options
 syntax keyword vifmOption contained noautocd noautochpos nocf nochaselinks
-		\ nodotfiles nofastrun nofollowlinks nohlsearch nohls noiec noignorecase
+		\ nodesktopfiles nodotfiles nofastrun nofollowlinks nohlsearch nohls
+		\ noiec noignorecase
 		\ noic noincsearch nois nokeepsel nolaststatus nols nolsview nomillerview
 		\ nonumber nonu noquickview norelativenumber nornu noscrollbind noscb
 		\ norunexec nosmartcase noscs nosortnumbers nosyscalls notitle notrash
@@ -185,7 +187,8 @@ syntax keyword vifmOption contained noautocd noautochpos nocf nochaselinks
 
 " Inverted boolean options
 syntax keyword vifmOption contained invautocd invautochpos invcf invchaselinks
-		\ invdotfiles invfastrun invfollowlinks invhlsearch invhls inviec
+		\ invdesktopfiles invdotfiles invfastrun invfollowlinks invhlsearch
+		\ invhls inviec
 		\ invignorecase invic invincsearch invis invkeepsel invlaststatus invls
 		\ invlsview invmillerview invnumber invnu invquickview invrelativenumber
 		\ invrnu invscrollbind invscb invrunexec invsmartcase invscs invsortnumbers

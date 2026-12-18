@@ -3,7 +3,7 @@
 /* load libX11 dynamically */
 #undef DYN_X11
 
-/* parsing of .desktop files */
+/* parse .desktop files by default */
 #undef ENABLE_DESKTOP_FILES
 
 /* enables extended keys (arrows etc.) */

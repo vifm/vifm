@@ -263,6 +263,11 @@ cfg_init(void)
 	cfg.ext_prompt = EP_NONE;
 
 	cfg.hide_missing_progs = 0;
+#ifdef ENABLE_DESKTOP_FILES
+	cfg.desktop_files = 1;
+#else
+	cfg.desktop_files = 0;
+#endif
 
 	cfg.mime_sources[0] = MTS_GLIB;
 	cfg.mime_sources[1] = MTS_LIBMAGIC;

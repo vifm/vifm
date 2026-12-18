@@ -7,6 +7,7 @@
 
 #include <test-utils.h>
 
+#include "../../src/cfg/config.h"
 #include "../../src/compat/fs_limits.h"
 #include "../../src/compat/os.h"
 #include "../../src/int/file_magic.h"
@@ -89,8 +90,10 @@ TEST(empty_magic_handlers_on_no_mime_type_detection)
 	copy_file(TEST_DATA_PATH "/read/very-long-line", SANDBOX_PATH "/file");
 
 	assert_null(get_mimetype(SANDBOX_PATH "/file", /*resolve_symlinks=*/1));
+	cfg.desktop_files = 1;
 	assoc_records_t handlers = get_magic_handlers(SANDBOX_PATH "/file");
 	assert_int_equal(0, handlers.count);
+	cfg.desktop_files = 0;
 
 	remove_file(SANDBOX_PATH "/file");
 }
