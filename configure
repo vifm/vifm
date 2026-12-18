@@ -1419,9 +1419,8 @@ Optional Features:
   --disable-extended-keys disable extended keys (like arrows, home etc.).
                           Without it will be no delay after pressing escape
                           [default=enabled]
-  --disable-desktop-files disable parsing of *.desktop files found on your
-                          system to get a list of programs associated with
-                          filetypes [default=enabled]
+  --disable-desktop-files turn off the 'desktopfiles' option by default
+                          [default=enabled]
   --enable-remote-cmds    enable remote command sending. [default=enabled]
   --enable-developer      enables features of interest to developers
                           [default=disabled]

@@ -33,9 +33,9 @@ when building with Cygwin):
           If it's disabled, there absence of a delay after pressing escape is
           guaranteed for all curses implementations.
 
-      --disable/[enable]-desktop-files - controls whether vifm will parse
-          *.desktop files found on your system to get a list of programs
-          associated with mimetype of a file.
+      --disable/[enable]-desktop-files - sets the default value of the
+          'desktopfiles' option, which controls whether vifm looks up file
+          handlers in *.desktop files.
 
       --disable/[enable]-remote-cmds - enable remote command sending.
 

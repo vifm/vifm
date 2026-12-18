@@ -749,8 +749,7 @@ AC_ARG_ENABLE(extended_keys,
 AC_ARG_ENABLE(desktop_files,
     AS_HELP_STRING(
         [--disable-desktop-files],
-        [disable parsing of *.desktop files found on your system to get a list
-         of programs associated with filetypes @<:@default=enabled@:>@     ]),
+        [turn off the 'desktopfiles' option by default @<:@default=enabled@:>@]),
     [desktop_files=$enableval],
     [desktop_files=yes])
 
@@ -806,7 +805,7 @@ if test "$extended_keys" = "yes"; then
 fi
 
 if test "$desktop_files" = "yes"; then
-    AC_DEFINE([ENABLE_DESKTOP_FILES], [1], [parsing of .desktop files])
+    AC_DEFINE([ENABLE_DESKTOP_FILES], [1], [parse .desktop files by default])
 fi
 
 if test "$remote_cmds" = "yes"; then

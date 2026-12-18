@@ -429,6 +429,7 @@ typedef struct config_t
 
 	/* Settings related to :file menu. */
 	int hide_missing_progs; /* Don't list programs deemed to not be present. */
+	int desktop_files;      /* Look up programs in .desktop files. */
 
 	/* Specifies sources of mime-types and the order in which they should be
 	 * tried. */

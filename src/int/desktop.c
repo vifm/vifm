@@ -18,7 +18,7 @@
 
 #include "desktop.h"
 
-#if defined(ENABLE_DESKTOP_FILES)
+#ifndef _WIN32
 
 #include <dirent.h>
 

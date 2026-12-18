@@ -4465,6 +4465,17 @@ files are removed as usual, otherwise this command is invoked on each file by
 appending its name.  If the command doesn't remove files, they will remain on
 the file system.
 .TP
+.BI 'desktopfiles'
+type: boolean
+.br
+default: true unless configured with \-\-disable\-desktop\-files
+.br
+{only for *nix}
+.br
+When enabled, :file also lists and completes programs from .desktop files
+that match the mime-type of the current file.  Disabling this option leaves
+associations defined with :filetype and :filextype unchanged.
+.TP
 .BI 'dirsize'
 type: enumeration
 .br
@@ -6996,7 +7007,7 @@ active (e.g., can be executed) or not.
 The {source} can take the following values:
  \- vifm \- the entry comes from within Vifm (either builtin or configured by
 the user)
- \- xdg \- the entry comes from parsing .desktop files
+ \- xdg \- the entry comes from parsing .desktop files (see 'desktopfiles')
 
 The {status} can take the following values:
  \- path \- found in $PATH

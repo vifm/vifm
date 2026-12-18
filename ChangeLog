@@ -98,6 +98,10 @@
 	should be used to determine mime-type of files.  Thanks to Matthias
 	Braun (a.k.a. mb720).
 
+	Added 'desktopfiles' option to control whether Vifm looks up file handlers
+	in .desktop files.  The --disable-desktop-files configure flag now sets
+	the default value of this option.
+
 	Updated utf8proc to v2.12.0.
 
 	Made documentation on which :commands can have comments a bit more

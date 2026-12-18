@@ -134,6 +134,9 @@ static void confirm_handler(OPT_OP op, optval_t val);
 static void cpoptions_handler(OPT_OP op, optval_t val);
 static void cvoptions_handler(OPT_OP op, optval_t val);
 static void deleteprg_handler(OPT_OP op, optval_t val);
+#ifndef _WIN32
+static void desktopfiles_handler(OPT_OP op, optval_t val);
+#endif
 static void dirsize_handler(OPT_OP op, optval_t val);
 static void dotdirs_handler(OPT_OP op, optval_t val);
 static void extprompt_handler(OPT_OP op, optval_t val);
@@ -678,6 +681,12 @@ options[] = {
 	  OPT_STR, 0, NULL, &deleteprg_handler, NULL,
 	  { .ref.str_val = &empty },
 	},
+#ifndef _WIN32
+	{ "desktopfiles", "", "look up file handlers in .desktop files",
+	  OPT_BOOL, 0, NULL, &desktopfiles_handler, NULL,
+	  { .ref.bool_val = &cfg.desktop_files },
+	},
+#endif
 	{ "dirsize", "", "directory size style",
 	  OPT_ENUM, ARRAY_LEN(dirsize_enum), dirsize_enum, &dirsize_handler, NULL,
 	  { .init = &init_dirsize },
@@ -2251,6 +2260,14 @@ deleteprg_handler(OPT_OP op, optval_t val)
 {
 	replace_string(&cfg.delete_prg, val.str_val);
 }
+
+#ifndef _WIN32
+static void
+desktopfiles_handler(OPT_OP op, optval_t val)
+{
+	cfg.desktop_files = val.bool_val;
+}
+#endif
 
 /* Handles changes to the way directory size is displayed in a view. */
 static void
