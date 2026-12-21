@@ -200,6 +200,8 @@
 
 	Don't reload the view on leaving sort and change dialogs.
 
+	Draw views once instead of twice on switching tabs.
+
 	Made AppImage fully functional when extracting and executing its AppRun
 	file.  Patch by Alexander Gottweis (a.k.a. stablestud).
 
