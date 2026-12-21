@@ -198,6 +198,8 @@
 
 	Don't draw view mode twice when redrawing the screen.
 
+	Don't reload the view on leaving sort and change dialogs.
+
 	Made AppImage fully functional when extracting and executing its AppRun
 	file.  Patch by Alexander Gottweis (a.k.a. stablestud).
 

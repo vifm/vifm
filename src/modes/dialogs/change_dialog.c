@@ -32,6 +32,7 @@
 #include "../../ui/ui.h"
 #include "../../utils/macros.h"
 #include "../../utils/utils.h"
+#include "../../flist_sel.h"
 #include "../../fops_misc.h"
 #include "../../fops_rename.h"
 #include "../../status.h"
@@ -156,7 +157,9 @@ leave_change_mode(int clear_selection)
 
 	if(clear_selection)
 	{
-		ui_view_reset_selection_and_reload(view);
+		/* Not reloading the view, because the redraw below draws it anyway, see
+		 * leave_sort_mode(). */
+		flist_sel_stash(view);
 	}
 
 	stats_redraw_later();
