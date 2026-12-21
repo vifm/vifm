@@ -1,4 +1,4 @@
-*vifm-app.txt*    For Vifm version 0.15  Last change: 2026 December 12
+*vifm-app.txt*    For Vifm version 0.15  Last change: 2026 December 21
 
  Email for bugs and suggestions: <xaizek@posteo.net>
 
@@ -3730,9 +3730,7 @@ type: boolean
 default: true unless configured with --disable-desktop-files
 
 When enabled, |vifm-:file| also lists and completes programs from .desktop
-files that match the mime-type of the current file.  Disabling this option
-leaves associations defined with |vifm-:filetype| and |vifm-:filextype|
-unchanged.
+files that match the mime-type of the current file.
 
                                                *vifm-'dirsize'*
 dirsize
