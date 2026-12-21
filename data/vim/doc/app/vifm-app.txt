@@ -1,4 +1,4 @@
-*vifm-app.txt*    For Vifm version 0.15  Last change: 2026 December 12
+*vifm-app.txt*    For Vifm version 0.15  Last change: 2026 December 21
 
  Email for bugs and suggestions: <xaizek@posteo.net>
 
@@ -3723,6 +3723,15 @@ files are removed as usual, otherwise this command is invoked on each file by
 appending its name.  If the command doesn't remove files, they will remain on
 the file system.
 
+                                               *vifm-'desktopfiles'*
+                                               {only for *nix}
+desktopfiles
+type: boolean
+default: true unless configured with --disable-desktop-files
+
+When enabled, |vifm-:file| also lists and completes programs from .desktop
+files that match the mime-type of the current file.
+
                                                *vifm-'dirsize'*
 dirsize
 type: enumeration
@@ -5878,7 +5887,7 @@ active (e.g., can be executed) or not.
 The {source} can take the following values:
  - vifm - the entry comes from within Vifm (either builtin or configured by
           the user)
- - xdg - the entry comes from parsing .desktop files
+ - xdg - the entry comes from parsing .desktop files (see |vifm-'desktopfiles'|)
 
 The {status} can take the following values:
  - path - found in $PATH

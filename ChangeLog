@@ -25,6 +25,9 @@
 	"[present]" to "{source}:{status}" and dropped empty line separator.
 	Thanks to Sergei Khorev (a.k.a. khorser).
 
+	Changed the --disable-desktop-files configure flag to set the default
+	value of new 'desktopfiles' option.  Patch by Andrew Savchenko.
+
 	Added <help> :*map argument that enables providing description for the
 	mapping with the same curly braces syntax as used by :file[x]type.
 
@@ -97,6 +100,9 @@
 	Added 'mimesources' option that specifies which sources and in what order
 	should be used to determine mime-type of files.  Thanks to Matthias
 	Braun (a.k.a. mb720).
+
+	Added 'desktopfiles' option to control whether Vifm looks up file handlers
+	in .desktop files.  Patch by Andrew Savchenko.
 
 	Updated utf8proc to v2.12.0.
 

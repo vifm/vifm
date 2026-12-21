@@ -18,8 +18,6 @@
 
 #include "desktop.h"
 
-#if defined(ENABLE_DESKTOP_FILES)
-
 #include <dirent.h>
 
 #include <stdio.h> /* snprintf() */
@@ -164,8 +162,6 @@ expand_desktop(const char *str, char *buf)
 		strcpy(buf + 1, "%f");
 	}
 }
-
-#endif
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */
 /* vim: set cinoptions+=t0 filetype=c : */

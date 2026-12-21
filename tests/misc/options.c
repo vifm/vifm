@@ -756,6 +756,15 @@ TEST(wildmode)
 	assert_false(cfg.wild_mode_longest);
 }
 
+TEST(desktopfiles, IF(not_windows))
+{
+	assert_success(cmds_dispatch1("set desktopfiles", &lwin, CIT_COMMAND));
+	assert_true(cfg.desktop_files);
+
+	assert_success(cmds_dispatch1("set nodesktopfiles", &lwin, CIT_COMMAND));
+	assert_false(cfg.desktop_files);
+}
+
 TEST(mimesources)
 {
 	/* Default value. */

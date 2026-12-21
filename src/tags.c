@@ -56,6 +56,7 @@ const char *tags[] = {
 	"vifm-'cpoptions'",
 	"vifm-'cvoptions'",
 	"vifm-'deleteprg'",
+	"vifm-'desktopfiles'",
 	"vifm-'dirsize'",
 	"vifm-'dotdirs'",
 	"vifm-'dotfiles'",

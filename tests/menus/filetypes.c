@@ -27,7 +27,7 @@
 static ExistsIn fake_prog_exists(const char name[]);
 static void setup_file_test(void);
 static void check_desktop_items(void);
-static int parsing_desktop_files(void);
+static int can_test_desktop_files(void);
 
 static line_stats_t *stats;
 static char cwd[PATH_MAX + 1];
@@ -153,15 +153,17 @@ TEST(file_can_hide_missing_entries)
 	cfg.hide_missing_progs = 0;
 }
 
-TEST(desktop_handlers, IF(parsing_desktop_files))
+TEST(desktop_handlers, IF(can_test_desktop_files))
 {
 	create_dir(SANDBOX_PATH "/applications");
 	create_dir(SANDBOX_PATH "/files");
 	make_file(SANDBOX_PATH "/files/file.txt", "some text\n");
 
-	/* Can't test desktop files without knowing mime type and
-	 * parsing_desktop_files() checks for them, but check here too. */
+	/* Use the mime-type reported by the available detection method. */
 	const char *mime = get_mimetype(SANDBOX_PATH "/files/file.txt", 0);
+	/* Can't test desktop files without knowing mime type and
+	 * have_mime_type_detection() checks for detection working, but verify here
+	 * too. */
 	assert_non_null(mime);
 
 	char desktop[256];
@@ -179,6 +181,7 @@ TEST(desktop_handlers, IF(parsing_desktop_files))
 	populate_dir_list(&lwin, 0);
 
 	/* Only desktop handlers. */
+	cfg.desktop_files = 1;
 	assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
 	check_desktop_items();
 	(void)vle_keys_exec(WK_ESC);
@@ -190,6 +193,13 @@ TEST(desktop_handlers, IF(parsing_desktop_files))
 	assert_true(menu_get_current()->len >= 2);
 	assert_true(ends_with(menu_get_current()->items[0], " cat"));
 	check_desktop_items();
+	(void)vle_keys_exec(WK_ESC);
+
+	/* Disabling desktop files leaves only the configured handler. */
+	cfg.desktop_files = 0;
+	assert_success(cmds_dispatch1("file", &lwin, CIT_COMMAND));
+	assert_int_equal(1, menu_get_current()->len);
+	assert_string_equal("vifm:path  cat", menu_get_current()->items[0]);
 	(void)vle_keys_exec(WK_ESC);
 
 	env_remove("XDG_DATA_HOME");
@@ -282,13 +292,9 @@ check_desktop_items(void)
 }
 
 static int
-parsing_desktop_files(void)
+can_test_desktop_files(void)
 {
-#ifdef ENABLE_DESKTOP_FILES
-	return have_mime_type_detection();
-#else
-	return 0;
-#endif
+	return not_windows() && have_mime_type_detection();
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */
