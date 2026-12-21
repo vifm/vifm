@@ -1529,7 +1529,19 @@ update_term_size(void)
 
 	if(is_term_resized(ws.ws_row, ws.ws_col))
 	{
-		resizeterm(ws.ws_row, ws.ws_col);
+		if(ws.ws_row < MIN_TERM_HEIGHT || ws.ws_col < MIN_TERM_WIDTH)
+		{
+			/* This also pushes KEY_RESIZE into the input queue, which stops waiting
+			 * for input, so that the message about the size is shown at once. */
+			resizeterm(ws.ws_row, ws.ws_col);
+		}
+		else
+		{
+			/* The same without KEY_RESIZE.  The caller lays the windows out and
+			 * redraws them, handling of the key would do it all again. */
+			resize_term(ws.ws_row, ws.ws_col);
+			clearok(curscr, TRUE);
+		}
 	}
 #elif defined(__PDCURSES__)
 	if(is_termresized())

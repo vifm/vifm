@@ -194,6 +194,8 @@
 	that add or remove files before the first visible line.  Thanks to
 	justpretending2.
 
+	Don't redraw the screen twice on terminal resize.
+
 	Made AppImage fully functional when extracting and executing its AppRun
 	file.  Patch by Alexander Gottweis (a.k.a. stablestud).
 
