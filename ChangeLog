@@ -388,6 +388,8 @@
 	"~name" when home directory is "/home/user").  Patch by Amal
 	Saidov (a.k.a. amalsaidov).
 
+	Fixed Kitty graphics of pass-through previews not being cleared on *nix.
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.

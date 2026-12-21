@@ -854,7 +854,7 @@ struct preview_area_t;
 
 /* Erases pass-through graphics (e.g., sixel) using a platform/terminal-specific
  * way to avoid graphics bleeding through after drawing something on top of
- * it. */
+ * it.  Does nothing if it knows that there is nothing to erase. */
 void ui_pass_through_clear(const struct preview_area_t *parea);
 
 /* Maps column name to column id.  Returns column id or -1 on error. */

@@ -37,8 +37,9 @@
 #include <stddef.h> /* NULL size_t wchar_t */
 #include <stdint.h> /* uint64_t */
 #include <stdlib.h> /* abs() free() */
-#include <stdio.h> /* snprintf() vsnprintf() */
-#include <string.h> /* memset() strcat() strcmp() strcpy() strdup() strlen() */
+#include <stdio.h> /* printf() snprintf() vsnprintf() */
+#include <string.h> /* memset() strcat() strcmp() strcpy() strdup() strlen()
+                       strstr() */
 #include <wchar.h> /* wint_t wcslen() */
 
 #include "../cfg/config.h"
@@ -111,6 +112,17 @@ tab_title_info_t;
 /* Type of path transformation function for format_view_title(). */
 typedef char * (*path_func)(const char[]);
 
+#ifndef _WIN32
+/* Start of pass-through output which contained kitty graphics. */
+typedef struct
+{
+	WINDOW *win; /* Window of the output or NULL for an unused entry. */
+	int x;       /* Screen column of the first cell. */
+	int y;       /* Screen line of the first cell. */
+}
+kitty_output_t;
+#endif
+
 /* Window configured to do not wait for input.  Never appears on the screen,
  * sometimes used for reading input. */
 static WINDOW *no_delay_window;
@@ -156,6 +168,11 @@ static WINDOW *rborder;
 static WINDOW *pass_through_win;
 static int pass_through_x;
 static int pass_through_y;
+#else
+/* Pass-through output with kitty graphics that might still be on the screen.
+ * It's drawn only in windows of the views, so at most one entry per view is
+ * in use. */
+static kitty_output_t kitty_outputs[2];
 #endif
 
 static void set_ruler_text(const char val[], int lazy_redraw);
@@ -207,6 +224,9 @@ static char * format_view_title(const view_t *view, path_func pf,
 static void print_view_title(const view_t *view, int active_view, char title[]);
 static col_attr_t fixup_titles_attributes(const view_t *view, int active_view);
 static int is_forced_list_mode(const view_t *view);
+#ifndef _WIN32
+static kitty_output_t * find_kitty_output(WINDOW *win);
+#endif
 
 /* List of macros that are expanded in the ruler. */
 static const char RULER_MACROS[] = "-xlLPS%[]";
@@ -3073,6 +3093,11 @@ void
 ui_pass_through_clear(const preview_area_t *parea)
 {
 #ifdef _WIN32
+	if(curr_stats.preview.kind != VK_PASS_THROUGH)
+	{
+		return;
+	}
+
 	HANDLE hout = win_conout();
 	if(hout == INVALID_HANDLE_VALUE)
 	{
@@ -3137,6 +3162,23 @@ ui_pass_through_clear(const preview_area_t *parea)
 	}
 
 	win_vterm_finish(hout, orig_mode);
+#else
+	/* Kitty graphics live on a layer of their own which blanks don't erase.
+	 * Delete placements intersecting the cell at which output of this window
+	 * started and free their data.  The cell can lie outside of the area if the
+	 * window was moved or resized after drawing, then the graphics is stale
+	 * anyway.  Unlike on Windows, the command is sent only after output that
+	 * contained kitty graphics, because not every terminal ignores it (e.g., tmux
+	 * without support of images takes it as a title of a pane). */
+	WINDOW *const win = parea->view->win;
+	/* The window is NULL in tests, which would match an unused entry. */
+	kitty_output_t *output = (win == NULL ? NULL : find_kitty_output(win));
+	if(output != NULL)
+	{
+		printf("\x1b_Ga=d,d=P,x=%d,y=%d\x1b\\", output->x + 1, output->y + 1);
+		fflush(stdout);
+		output->win = NULL;
+	}
 #endif
 }
 
@@ -3173,12 +3215,36 @@ ui_pass_through(const strlist_t *lines, WINDOW *win, int x, int y)
 		win_vterm_finish(hout, orig_mode);
 	}
 #else
+	int kitty = 0;
 	int i;
 	for(i = 0; i < lines->nitems; ++i)
 	{
+		/* Output wrapped for tmux has the escape character doubled.  The command
+		 * for deletion would have to be wrapped as well, so skip it. */
+		const char *const start = strstr(lines->items[i], "\x1b_G");
+		kitty |= (start != NULL &&
+				(start == lines->items[i] || start[-1] != '\x1b'));
 		puts(lines->items[i]);
 	}
 	fflush(stdout);
+
+	if(kitty && win != NULL)
+	{
+		kitty_output_t *output = find_kitty_output(win);
+		if(output == NULL)
+		{
+			output = find_kitty_output(NULL);
+		}
+		if(output == NULL)
+		{
+			/* Shouldn't happen, but forget the oldest one if it does. */
+			output = &kitty_outputs[0];
+		}
+
+		output->win = win;
+		output->x = getbegx(win) + x;
+		output->y = getbegy(win) + y;
+	}
 #endif
 
 	/* Make curses synchronize its idea about where cursor is with the terminal
@@ -3187,6 +3253,24 @@ ui_pass_through(const strlist_t *lines, WINDOW *win, int x, int y)
 	checked_wmove(status_bar, 0, 0);
 	use_wrefresh(status_bar);
 }
+
+#ifndef _WIN32
+/* Looks up kitty output of the window.  Passing NULL finds an unused entry.
+ * Returns the entry or NULL. */
+static kitty_output_t *
+find_kitty_output(WINDOW *win)
+{
+	size_t i;
+	for(i = 0U; i < ARRAY_LEN(kitty_outputs); ++i)
+	{
+		if(kitty_outputs[i].win == win)
+		{
+			return &kitty_outputs[i];
+		}
+	}
+	return NULL;
+}
+#endif
 
 int
 ui_map_column_name(const char name[])
