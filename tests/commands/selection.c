@@ -253,7 +253,9 @@ TEST(select_and_unselect_use_last_pattern)
 	assert_false(lwin.dir_entry[1].selected);
 	assert_true(lwin.dir_entry[2].selected);
 
-	hists_search_save("a.c");
+	/* This pattern is matched against full paths, so it shouldn't match anything
+	 * that can be part of the path to the sandbox (like "scratch" for "a.c"). */
+	hists_search_save("/a\\.c$");
 	assert_success(cmds_dispatch("unselect ////", &lwin, CIT_COMMAND));
 	assert_int_equal(1, lwin.selected_files);
 	assert_false(lwin.dir_entry[0].selected);
