@@ -200,6 +200,9 @@
 	Don't redraw the screen on reading each piece of output of a viewer of
 	pass-through preview.
 
+	Don't clear and send again pass-through preview on scrolling in view
+	mode.
+
 	Fixed 'trashdir' with "%r" on BSD-like systems (those with getmntinfo()
 	instead of getmntent() API).  The regression was apparently introduced in
 	v0.9.1-beta.  Thanks to sublimal.
