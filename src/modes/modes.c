@@ -295,6 +295,7 @@ modes_redraw(void)
 		ui_sb_msg(NULL);
 	}
 
+	/* View mode isn't handled here, because update_screen() redraws it. */
 	if(vle_mode_is(SORT_MODE))
 	{
 		redraw_sort_dialog();
@@ -306,10 +307,6 @@ modes_redraw(void)
 	else if(vle_mode_is(ATTR_MODE))
 	{
 		redraw_attr_dialog();
-	}
-	else if(vle_mode_is(VIEW_MODE))
-	{
-		modview_redraw();
 	}
 	else if(vle_mode_is(MSG_MODE))
 	{
