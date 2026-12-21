@@ -209,3 +209,5 @@ Sergei Khorev (a.k.a. khorser) provided fixes and improvements for Windows.
 
 Alexander Gottweis (a.k.a. stablestud) made AppImage fully functional in an
 extracted form when AppRun is executed.
+
+Andrew Savchenko implemented 'desktopfiles' option.
