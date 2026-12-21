@@ -86,15 +86,15 @@ TEST(empty_magic_handlers_on_no_mime_type_detection)
 	/* This clears the list of mime-type sources, emulating a mime-type detection
 	 * failure. */
 	conf_teardown();
+	cfg.desktop_files = 1;
 
 	copy_file(TEST_DATA_PATH "/read/very-long-line", SANDBOX_PATH "/file");
 
 	assert_null(get_mimetype(SANDBOX_PATH "/file", /*resolve_symlinks=*/1));
-	cfg.desktop_files = 1;
 	assoc_records_t handlers = get_magic_handlers(SANDBOX_PATH "/file");
 	assert_int_equal(0, handlers.count);
-	cfg.desktop_files = 0;
 
+	cfg.desktop_files = 0;
 	remove_file(SANDBOX_PATH "/file");
 }
 

@@ -161,6 +161,9 @@ TEST(desktop_handlers, IF(can_test_desktop_files))
 
 	/* Use the mime-type reported by the available detection method. */
 	const char *mime = get_mimetype(SANDBOX_PATH "/files/file.txt", 0);
+	/* Can't test desktop files without knowing mime type and
+	 * have_mime_type_detection() checks for detection working, but verify here
+	 * too. */
 	assert_non_null(mime);
 
 	char desktop[256];
