@@ -393,6 +393,23 @@ TEST(vcache_check_reports_correct_status)
 	assert_false(vcache_check(&is_previewed));
 }
 
+TEST(incomplete_pass_through_output_is_not_reported, IF(not_windows))
+{
+	const char *viewer = "echo aaa; sleep 0.05; echo bbb";
+	strlist_t lines = vcache_lookup(TEST_DATA_PATH "/read/two-lines", viewer,
+			MF_NONE, VK_PASS_THROUGH, 10, VC_ASYNC, &error);
+	assert_string_equal(NULL, error);
+	assert_int_equal(0, lines.nitems);
+
+	/* The first line comes long before the job is done, but there is nothing to
+	 * show until then. */
+	assert_true(wait_for_cache());
+	lines = vcache_lookup(TEST_DATA_PATH "/read/two-lines", viewer, MF_NONE,
+			VK_PASS_THROUGH, 10, VC_ASYNC, &error);
+	assert_string_equal(NULL, error);
+	assert_int_equal(2, lines.nitems);
+}
+
 TEST(dir_preview_options_do_not_break_caching)
 {
 	init_variables();
