@@ -104,6 +104,10 @@
 	Added 'desktopfiles' option to control whether Vifm looks up file handlers
 	in .desktop files.  Patch by Andrew Savchenko.
 
+	Added synchronized output (DEC private mode 2026) around clearing and
+	drawing of graphical previews, so that terminals which support it don't
+	show the cleared area in between, which looked like blinking.
+
 	Updated utf8proc to v2.12.0.
 
 	Made documentation on which :commands can have comments a bit more

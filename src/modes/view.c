@@ -670,6 +670,9 @@ draw(void)
 
 	if(vi->kind != VK_TEXTUAL)
 	{
+		/* Clearing and drawing go out as one frame (see view_file() in
+		 * ui/quickview.c). */
+		ui_sync_update_begin();
 		cleanup(vi);
 
 		(void)get_view_data(vi, vi->filename);
@@ -679,8 +682,11 @@ draw(void)
 			strlist_t list = { .nitems = vi->nlines, .items = vi->lines };
 			ui_pass_through(&list, vi->view->win, ui_qv_left(vi->view),
 					ui_qv_top(vi->view));
+			ui_sync_update_end();
 			return;
 		}
+
+		ui_sync_update_end();
 
 		/* Proceed and draw output of the previewer instead of returning, even
 		 * though it's graphical.  This way it's possible to use an external
