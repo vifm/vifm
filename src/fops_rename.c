@@ -40,15 +40,34 @@
 #include "fops_common.h"
 #include "undo.h"
 
+/* Auxiliary information about an item of a rename list. */
+typedef struct
+{
+	int idx;                   /* Position in the rename list. */
+	int depth;                 /* Number of enclosing directories which are being
+	                              renamed as well. */
+	dir_entry_t *entry;        /* Corresponding entry of the view or NULL. */
+	dir_entry_t *custom_entry; /* Same, but from the full custom list. */
+}
+rename_item_t;
+
 static void rename_file_cb(const char new_name[], void *arg);
 static int complete_filename_only(const char str[], void *arg);
 static char ** list_files_to_rename(view_t *view, int recursive, int *len);
 static int verify_list(char *files[], int nfiles, char *names[], int nnames,
 		char **error, void *data);
+static char ** resolve_new_names(char *files[], char *names[], int len);
 static char ** add_files_to_list(const char base[], const char path[],
 		char *files[], int *len);
 static int perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 		char *dst[]);
+static rename_item_t * make_rename_items(view_t *view, char *files[],
+		char *dst[], int len);
+static int count_renamed_parents(char *files[], char *dst[], int len, int idx);
+static int rename_item_sorter(const void *first, const void *second);
+static void update_nested_paths(char *paths[], int len, const char from[],
+		const char to[]);
+static int is_inside(const char path[], const char dir[]);
 TSTATIC const char * incdec_name(const char fname[], int k);
 static int count_digits(int number);
 static const char * substitute_tr(const char name[], const char pattern[],
@@ -213,11 +232,13 @@ fops_rename(view_t *view, char *list[], int nlines, int recursive)
 		if(from_file ||
 				verify_list(files, nfiles, list, nlines, &error_str, is_dup))
 		{
-			const int renamed = perform_renaming(view, files, is_dup, nfiles, list);
+			char **dst = resolve_new_names(files, list, nfiles);
+			const int renamed = perform_renaming(view, files, is_dup, nfiles, dst);
 			if(renamed >= 0)
 			{
 				ui_sb_msgf("%d item%s renamed", renamed, psuffix(renamed));
 			}
+			free_string_array(dst, nfiles);
 
 			flist_sel_stash(view);
 			redraw_view(view);
@@ -275,12 +296,20 @@ verify_list(char *files[], int nfiles, char *names[], int nnames, char **error,
 	char *is_dup = data;
 	memset(is_dup, 0, nfiles);
 
-	int ok = fops_is_name_list_ok(nfiles, nnames, names, error)
-	      && fops_is_rename_list_ok(files, is_dup, nfiles, names, error);
+	if(!fops_is_name_list_ok(nfiles, nnames, names, error))
+	{
+		return 0;
+	}
+
+	/* Different names can turn out to be the same after resolving them, so need
+	 * to repeat the check for duplicates. */
+	char **dst = resolve_new_names(files, names, nfiles);
+	int ok = fops_is_name_list_ok(nfiles, nfiles, dst, error)
+	      && fops_is_rename_list_ok(files, is_dup, nfiles, dst, error);
 
 	if(ok)
 	{
-		int moves = fops_check_moves_on_rename(nfiles, names, files, error);
+		int moves = fops_check_moves_on_rename(nfiles, dst, files, error);
 		if(moves < 0)
 		{
 			ok = 0;
@@ -302,7 +331,77 @@ verify_list(char *files[], int nfiles, char *names[], int nnames, char **error,
 		}
 	}
 
+	free_string_array(dst, nfiles);
 	return ok;
+}
+
+/* Turns new names into paths that are valid before anything is renamed.  When a
+ * directory is renamed along with its contents, new names of the latter can
+ * start with the new name of the directory, which gets replaced with the
+ * current one.  Returns newly allocated array of length len. */
+static char **
+resolve_new_names(char *files[], char *names[], int len)
+{
+	char **const resolved = copy_string_array(names, len);
+
+	int i;
+	for(i = 0; i < len; ++i)
+	{
+		if(!contains_slash(names[i]) || strcmp(names[i], files[i]) == 0)
+		{
+			continue;
+		}
+
+		/* Find the innermost renamed directory. */
+		int j;
+		int dir = -1;
+		size_t dir_len = 0;
+		for(j = 0; j < len; ++j)
+		{
+			if(is_inside(names[i], names[j]) && strlen(names[j]) > dir_len &&
+					strcmp(names[j], files[j]) != 0)
+			{
+				dir = j;
+				dir_len = strlen(names[j]);
+			}
+		}
+
+		if(dir == -1)
+		{
+			continue;
+		}
+
+		char *const path = format_str("%s%s", files[dir], names[i] + dir_len);
+		if(path == NULL)
+		{
+			continue;
+		}
+
+		/* Leave the name as is if there will be no such directory: a directory
+		 * can't be moved into itself and the rest of the path can't mention old
+		 * names. */
+		for(j = 0; j < len; ++j)
+		{
+			if(is_inside(path, files[j]) &&
+					(j == i || (strlen(files[j]) > strlen(files[dir]) &&
+					            names[j][0] != '\0' &&
+					            strcmp(names[j], files[j]) != 0)))
+			{
+				break;
+			}
+		}
+
+		if(j < len)
+		{
+			free(path);
+			continue;
+		}
+
+		free(resolved[i]);
+		resolved[i] = path;
+	}
+
+	return resolved;
 }
 
 /* Appends files inside of the specified path to the list of the length *len.
@@ -342,7 +441,8 @@ add_files_to_list(const char base[], const char path[], char *files[], int *len)
 
 /* Renames files named files in current directory of the view to dst.  is_dup
  * marks elements that are in both lists.  Lengths of all lists must be equal to
- * len.  Returns number of renamed files. */
+ * len.  Elements of files and dst are updated in the process.  Returns number
+ * of renamed files. */
 static int
 perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 		char *dst[])
@@ -351,8 +451,14 @@ perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 	size_t undo_msg_len;
 	int i;
 	int renamed = 0;
-	char **const orig_names = calloc(len, sizeof(*orig_names));
 	const char *const curr_dir = flist_get_dir(view);
+
+	rename_item_t *const items = make_rename_items(view, files, dst, len);
+	if(items == NULL)
+	{
+		show_error_msg("Memory Error", "Unable to allocate enough memory");
+		return 0;
+	}
 
 	snprintf(undo_msg, sizeof(undo_msg), "rename in %s: ",
 			replace_home_part(curr_dir));
@@ -386,8 +492,8 @@ perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 			continue;
 
 		unique_name = make_name_unique(files[i]);
-		if(fops_mv_file(files[i], curr_dir, unique_name, curr_dir, OP_MOVETMP2, 1,
-					NULL) != 0)
+		if(fops_mv_file(files[i], curr_dir, unique_name, curr_dir,
+					items[i].depth > 0 ? OP_MOVETMP4 : OP_MOVETMP2, 1, NULL) != 0)
 		{
 			un_group_close();
 			if(!un_last_group_empty())
@@ -396,62 +502,161 @@ perform_renaming(view_t *view, char *files[], char is_dup[], int len,
 			}
 			show_error_msg("Rename", "Failed to perform temporary rename");
 			curr_stats.save_msg = 1;
-			free_string_array(orig_names, len);
+			free(items);
 			return 0;
 		}
-		orig_names[i] = files[i];
-		files[i] = strdup(unique_name);
+
+		update_nested_paths(files, len, files[i], unique_name);
+		update_nested_paths(dst, len, files[i], unique_name);
+		replace_string(&files[i], unique_name);
 	}
 
 	/* Stage 2: rename all files (including those renamed at Stage 1) to their
-	 *          final names. */
-	for(i = 0; i < len; ++i)
+	 *          final names.  Directories go before their contents, this way paths
+	 *          in the undo list exist after everything is renamed. */
+	safe_qsort(items, len, sizeof(*items), &rename_item_sorter);
+	int n;
+	for(n = 0; n < len; ++n)
 	{
+		const rename_item_t *const item = &items[n];
+		i = item->idx;
+
 		if(dst[i][0] == '\0')
 			continue;
 		if(strcmp(dst[i], files[i]) == 0)
 			continue;
 
-		if(fops_mv_file(files[i], curr_dir, dst[i], curr_dir,
-				is_dup[i] ? OP_MOVETMP1 : OP_MOVE, 1, NULL) == 0)
+		OPS op = OP_MOVE;
+		if(item->depth > 0)
 		{
-			char path[PATH_MAX + 1];
-			dir_entry_t *entry;
-			const char *const old_name = is_dup[i] ? orig_names[i] : files[i];
-			const char *new_name;
+			/* Source path won't exist before redoing rename of the directory. */
+			op = OP_MOVETMP3;
+		}
+		else if(is_dup[i])
+		{
+			op = OP_MOVETMP1;
+		}
 
+		if(fops_mv_file(files[i], curr_dir, dst[i], curr_dir, op, 1, NULL) == 0)
+		{
 			++renamed;
 
-			to_canonic_path(old_name, curr_dir, path, sizeof(path));
-			entry = entry_from_path(view, view->dir_entry, view->list_rows, path);
-			if(entry == NULL)
+			update_nested_paths(files, len, files[i], dst[i]);
+			update_nested_paths(dst, len, files[i], dst[i]);
+
+			if(item->entry == NULL)
 			{
 				continue;
 			}
 
-			new_name = get_last_path_component(dst[i]);
+			const char *const new_name = get_last_path_component(dst[i]);
 
 			/* For regular views rename file in internal structures for correct
 			 * positioning of cursor after reloading.  For custom views rename to
 			 * prevent files from disappearing. */
-			fentry_rename(view, entry, new_name);
-
-			if(flist_custom_active(view))
+			fentry_rename(view, item->entry, new_name);
+			if(item->custom_entry != NULL)
 			{
-				entry = entry_from_path(view, view->custom.entries,
-						view->custom.entry_count, path);
-				if(entry != NULL)
-				{
-					fentry_rename(view, entry, new_name);
-				}
+				fentry_rename(view, item->custom_entry, new_name);
 			}
 		}
 	}
 
 	un_group_close();
 
-	free_string_array(orig_names, len);
+	free(items);
 	return renamed;
+}
+
+/* Collects information about items that are about to be renamed.  Entries need
+ * to be looked up in advance because renaming of a directory changes paths of
+ * its contents.  Returns newly allocated array of length len or NULL on lack of
+ * memory. */
+static rename_item_t *
+make_rename_items(view_t *view, char *files[], char *dst[], int len)
+{
+	rename_item_t *const items = calloc(len, sizeof(*items));
+	if(items == NULL)
+	{
+		return NULL;
+	}
+
+	int i;
+	for(i = 0; i < len; ++i)
+	{
+		char path[PATH_MAX + 1];
+		to_canonic_path(files[i], flist_get_dir(view), path, sizeof(path));
+
+		items[i].idx = i;
+		items[i].depth = count_renamed_parents(files, dst, len, i);
+		items[i].entry = entry_from_path(view, view->dir_entry, view->list_rows,
+				path);
+		if(flist_custom_active(view))
+		{
+			items[i].custom_entry = entry_from_path(view, view->custom.entries,
+					view->custom.entry_count, path);
+		}
+	}
+
+	return items;
+}
+
+/* Counts directories of the list which are going to be renamed and contain
+ * either current or target path of the specified item.  Returns the count. */
+static int
+count_renamed_parents(char *files[], char *dst[], int len, int idx)
+{
+	if(!contains_slash(files[idx]) && !contains_slash(dst[idx]))
+	{
+		return 0;
+	}
+
+	int count = 0;
+	int i;
+	for(i = 0; i < len; ++i)
+	{
+		if((is_inside(files[idx], files[i]) || is_inside(dst[idx], files[i])) &&
+				dst[i][0] != '\0' && strcmp(files[i], dst[i]) != 0)
+		{
+			++count;
+		}
+	}
+	return count;
+}
+
+/* qsort() comparer that puts directories before their contents and otherwise
+ * preserves the order.  Returns standard -1, 0, 1 for comparisons. */
+static int
+rename_item_sorter(const void *first, const void *second)
+{
+	const rename_item_t *const a = first;
+	const rename_item_t *const b = second;
+	const int diff = (a->depth != b->depth) ? a->depth - b->depth
+	                                        : a->idx - b->idx;
+	return (diff > 0) - (diff < 0);
+}
+
+/* Updates paths located inside a directory after renaming the directory. */
+static void
+update_nested_paths(char *paths[], int len, const char from[], const char to[])
+{
+	int i;
+	for(i = 0; i < len; ++i)
+	{
+		if(is_inside(paths[i], from))
+		{
+			put_string(&paths[i], format_str("%s%s", to, paths[i] + strlen(from)));
+		}
+	}
+}
+
+/* Checks whether path is located somewhere inside of the dir directory.
+ * Returns non-zero if so, otherwise zero is returned. */
+static int
+is_inside(const char path[], const char dir[])
+{
+	const size_t len = strlen(dir);
+	return len != 0 && strnoscmp(path, dir, len) == 0 && path[len] == '/';
 }
 
 int
