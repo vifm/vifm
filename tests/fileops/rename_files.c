@@ -14,12 +14,15 @@
 #include "../../src/ui/statusbar.h"
 #include "../../src/ui/ui.h"
 #include "../../src/utils/fs.h"
+#include "../../src/utils/macros.h"
 #include "../../src/utils/path.h"
 #include "../../src/utils/str.h"
 #include "../../src/filelist.h"
 #include "../../src/fops_common.h"
 #include "../../src/fops_rename.h"
+#include "../../src/ops.h"
 #include "../../src/status.h"
+#include "../../src/undo.h"
 
 static void broken_link_name(const char prompt[], const char filename[],
 		fo_prompt_cb cb, void *cb_arg, fo_complete_cmd_func complete);
@@ -27,6 +30,10 @@ static int allow_move_dlg_cb(const char type[], const char title[],
 		const char message[]);
 static int deny_move_dlg_cb(const char type[], const char title[],
 		const char message[]);
+static void rename_list(char *files[], char *names[], int count);
+static void check_undo_and_redo(char *undone[], char *redone[], int count);
+static OpsResult exec_op(OPS op, void *data, const char src[],
+		const char dst[]);
 static int on_case_sensitive_fs(void);
 
 static char *saved_cwd;
@@ -532,6 +539,235 @@ TEST(case_change_and_idential_names_in_different_dirs, IF(on_case_sensitive_fs))
 	assert_success(rmdir(SANDBOX_PATH "/bdir"));
 }
 
+TEST(directory_is_renamed_along_with_its_contents)
+{
+	create_dir(SANDBOX_PATH "/a dir");
+	create_dir(SANDBOX_PATH "/a dir/sub dir");
+	create_file(SANDBOX_PATH "/a dir/sub dir/a file");
+	create_file(SANDBOX_PATH "/a dir/b file");
+
+	char *files[] = {
+		"a dir", "a dir/sub dir", "a dir/sub dir/a file", "a dir/b file"
+	};
+	char dir[] = "a_dir", subdir[] = "a_dir/sub_dir";
+	char file1[] = "a_dir/sub_dir/a_file", file2[] = "a_dir/b_file";
+	char *names[] = { dir, subdir, file1, file2 };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("4 items renamed", ui_sb_last());
+
+	/* Entries of the view should be updated as well. */
+	int i;
+	for(i = 0; i < lwin.list_rows; ++i)
+	{
+		char path[PATH_MAX + 1];
+		get_short_path_of(&lwin, &lwin.dir_entry[i], NF_NONE, /*drop_prefix=*/0,
+				sizeof(path), path);
+		assert_string_equal(names[i], path);
+	}
+
+	check_undo_and_redo(files, names, ARRAY_LEN(files));
+
+	remove_file(SANDBOX_PATH "/a_dir/sub_dir/a_file");
+	remove_file(SANDBOX_PATH "/a_dir/b_file");
+	remove_dir(SANDBOX_PATH "/a_dir/sub_dir");
+	remove_dir(SANDBOX_PATH "/a_dir");
+}
+
+TEST(contents_can_precede_its_directory_in_rename_list)
+{
+	create_dir(SANDBOX_PATH "/a dir");
+	create_file(SANDBOX_PATH "/a dir/a file");
+
+	char *files[] = { "a dir/a file", "a dir" };
+	char file[] = "a_dir/a_file", dir[] = "a_dir";
+	char *names[] = { file, dir };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("2 items renamed", ui_sb_last());
+
+	check_undo_and_redo(files, names, ARRAY_LEN(files));
+
+	remove_file(SANDBOX_PATH "/a_dir/a_file");
+	remove_dir(SANDBOX_PATH "/a_dir");
+}
+
+TEST(old_directory_name_can_be_left_in_rename_list)
+{
+	create_dir(SANDBOX_PATH "/a dir");
+	create_file(SANDBOX_PATH "/a dir/a file");
+	create_file(SANDBOX_PATH "/a dir/b file");
+
+	char *files[] = { "a dir", "a dir/a file", "a dir/b file" };
+	char dir[] = "a_dir", file1[] = "a dir/a_file", file2[] = "a dir/b file";
+	char *names[] = { dir, file1, file2 };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("2 items renamed", ui_sb_last());
+
+	remove_file(SANDBOX_PATH "/a_dir/a_file");
+	remove_file(SANDBOX_PATH "/a_dir/b file");
+	remove_dir(SANDBOX_PATH "/a_dir");
+}
+
+TEST(only_directory_part_of_contents_can_change)
+{
+	create_dir(SANDBOX_PATH "/dir");
+	create_file(SANDBOX_PATH "/dir/file");
+
+	char *files[] = { "dir", "dir/file" };
+	char dir[] = "new", file[] = "new/file";
+	char *names[] = { dir, file };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("1 item renamed", ui_sb_last());
+
+	remove_file(SANDBOX_PATH "/new/file");
+	remove_dir(SANDBOX_PATH "/new");
+}
+
+TEST(files_of_renamed_directory_can_be_swapped)
+{
+	const char *a[] = { "a" }, *b[] = { "b" };
+
+	create_dir(SANDBOX_PATH "/dir");
+	make_file(SANDBOX_PATH "/dir/a", "a");
+	make_file(SANDBOX_PATH "/dir/b", "b");
+
+	char *files[] = { "dir", "dir/a", "dir/b" };
+	char dir[] = "new", file1[] = "new/b", file2[] = "new/a";
+	char *names[] = { dir, file1, file2 };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("3 items renamed", ui_sb_last());
+	file_is(SANDBOX_PATH "/new/a", b, 1);
+	file_is(SANDBOX_PATH "/new/b", a, 1);
+
+	assert_int_equal(UN_ERR_SUCCESS, un_group_undo());
+	file_is(SANDBOX_PATH "/dir/a", a, 1);
+	file_is(SANDBOX_PATH "/dir/b", b, 1);
+
+	assert_int_equal(UN_ERR_SUCCESS, un_group_redo());
+	file_is(SANDBOX_PATH "/new/a", b, 1);
+	file_is(SANDBOX_PATH "/new/b", a, 1);
+
+	remove_file(SANDBOX_PATH "/new/a");
+	remove_file(SANDBOX_PATH "/new/b");
+	remove_dir(SANDBOX_PATH "/new");
+}
+
+TEST(directories_can_be_swapped_along_with_their_contents)
+{
+	const char *a[] = { "a" }, *b[] = { "b" };
+
+	create_dir(SANDBOX_PATH "/a");
+	create_dir(SANDBOX_PATH "/b");
+	make_file(SANDBOX_PATH "/a/file", "a");
+	make_file(SANDBOX_PATH "/b/file", "b");
+
+	char *files[] = { "a", "a/file", "b", "b/file" };
+	char dir1[] = "b", file1[] = "b/file1", dir2[] = "a", file2[] = "a/file2";
+	char *names[] = { dir1, file1, dir2, file2 };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("4 items renamed", ui_sb_last());
+	file_is(SANDBOX_PATH "/b/file1", a, 1);
+	file_is(SANDBOX_PATH "/a/file2", b, 1);
+
+	assert_int_equal(UN_ERR_SUCCESS, un_group_undo());
+	file_is(SANDBOX_PATH "/a/file", a, 1);
+	file_is(SANDBOX_PATH "/b/file", b, 1);
+
+	remove_file(SANDBOX_PATH "/a/file");
+	remove_file(SANDBOX_PATH "/b/file");
+	remove_dir(SANDBOX_PATH "/a");
+	remove_dir(SANDBOX_PATH "/b");
+}
+
+TEST(file_can_be_moved_into_a_directory_being_renamed)
+{
+	create_dir(SANDBOX_PATH "/dir");
+	create_file(SANDBOX_PATH "/file");
+
+	char *files[] = { "file", "dir" };
+	char file[] = "new/file", dir[] = "new";
+	char *names[] = { file, dir };
+
+	dlg_set_callback(&allow_move_dlg_cb);
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("2 items renamed", ui_sb_last());
+
+	check_undo_and_redo(files, names, ARRAY_LEN(files));
+
+	remove_file(SANDBOX_PATH "/new/file");
+	remove_dir(SANDBOX_PATH "/new");
+}
+
+TEST(rename_checks_contents_of_a_directory_being_renamed)
+{
+	create_dir(SANDBOX_PATH "/dir");
+	create_file(SANDBOX_PATH "/dir/a");
+	create_file(SANDBOX_PATH "/dir/b");
+	create_file(SANDBOX_PATH "/dir/unlisted");
+
+	char *files[] = { "dir", "dir/a", "dir/b" };
+	char dir[] = "new", file1[] = "new/unlisted", file2[] = "new/b";
+	char *names1[] = { dir, file1, file2 };
+
+	rename_list(files, names1, ARRAY_LEN(files));
+	assert_string_equal("File \"dir/unlisted\" already exists", ui_sb_last());
+
+	char file3[] = "new/c", file4[] = "dir/c";
+	char *names2[] = { dir, file3, file4 };
+	rename_list(files, names2, ARRAY_LEN(files));
+	assert_string_equal("Name \"dir/c\" duplicates", ui_sb_last());
+
+	char file5[] = "new/sub/a";
+	char *names3[] = { dir, file5, file2 };
+	rename_list(files, names3, ARRAY_LEN(files));
+	assert_string_equal("Won't create directory for \"dir/sub/a\"",
+			ui_sb_last());
+
+	remove_file(SANDBOX_PATH "/dir/a");
+	remove_file(SANDBOX_PATH "/dir/b");
+	remove_file(SANDBOX_PATH "/dir/unlisted");
+	remove_dir(SANDBOX_PATH "/dir");
+}
+
+TEST(new_and_old_names_of_directories_are_not_mixed_in_a_path)
+{
+	create_dir(SANDBOX_PATH "/a");
+	create_dir(SANDBOX_PATH "/a/b");
+	create_file(SANDBOX_PATH "/a/b/c");
+
+	char *files[] = { "a", "a/b", "a/b/c" };
+	char dir1[] = "A1", dir2[] = "A1/B1", file[] = "A1/b/C1";
+	char *names[] = { dir1, dir2, file };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("Won't create directory for \"A1/b/C1\"", ui_sb_last());
+
+	remove_file(SANDBOX_PATH "/a/b/c");
+	remove_dir(SANDBOX_PATH "/a/b");
+	remove_dir(SANDBOX_PATH "/a");
+}
+
+TEST(directory_is_not_moved_into_its_subdirectory)
+{
+	create_dir(SANDBOX_PATH "/a");
+	create_dir(SANDBOX_PATH "/a/b");
+
+	char *files[] = { "a", "a/b" };
+	char dir1[] = "b/a", dir2[] = "b";
+	char *names[] = { dir1, dir2 };
+
+	rename_list(files, names, ARRAY_LEN(files));
+	assert_string_equal("Won't create directory for \"b/a\"", ui_sb_last());
+
+	remove_dir(SANDBOX_PATH "/a/b");
+	remove_dir(SANDBOX_PATH "/a");
+}
+
 static int
 allow_move_dlg_cb(const char type[], const char title[], const char message[])
 {
@@ -554,6 +790,70 @@ deny_move_dlg_cb(const char type[], const char title[], const char message[])
 
 	dlg_set_callback(NULL);
 	return 0;
+}
+
+/* Renames files in a custom view which preserves their order. */
+static void
+rename_list(char *files[], char *names[], int count)
+{
+	static int undo_levels = 10;
+
+	/* Use undo list that does real changes. */
+	un_reset();
+	un_init(&exec_op, NULL, NULL, &undo_levels);
+
+	assert_success(chdir(SANDBOX_PATH));
+
+	flist_custom_start(&lwin, "test");
+	int i;
+	for(i = 0; i < count; ++i)
+	{
+		assert_non_null(flist_custom_add(&lwin, files[i]));
+	}
+	/* Unsorted custom views reset sorting option. */
+	opt_handlers_setup();
+	assert_success(flist_custom_finish(&lwin, CV_VERY, /*allow_empty=*/0));
+	opt_handlers_teardown();
+	assert_int_equal(count, lwin.list_rows);
+
+	for(i = 0; i < count; ++i)
+	{
+		lwin.dir_entry[i].marked = 1;
+	}
+
+	ui_sb_msg("");
+	(void)fops_rename(&lwin, names, count, /*recursive=*/0);
+
+	restore_cwd(saved_cwd);
+	saved_cwd = save_cwd();
+}
+
+/* Verifies that the last rename can be undone and then redone. */
+static void
+check_undo_and_redo(char *undone[], char *redone[], int count)
+{
+	int i;
+
+	assert_int_equal(UN_ERR_SUCCESS, un_group_undo());
+	for(i = 0; i < count; ++i)
+	{
+		assert_true(path_exists_at(SANDBOX_PATH, undone[i], NODEREF));
+		assert_false(path_exists_at(SANDBOX_PATH, redone[i], NODEREF));
+	}
+
+	assert_int_equal(UN_ERR_SUCCESS, un_group_redo());
+	for(i = 0; i < count; ++i)
+	{
+		assert_false(path_exists_at(SANDBOX_PATH, undone[i], NODEREF));
+		assert_true(path_exists_at(SANDBOX_PATH, redone[i], NODEREF));
+	}
+}
+
+/* Performs undo and redo operations. */
+static OpsResult
+exec_op(OPS op, void *data, const char src[], const char dst[])
+{
+	return perform_operation(op, NULL, data, src, dst);
 }
 
 /* No tests for custom/tree view, because control doesn't reach necessary checks
