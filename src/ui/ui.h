@@ -844,6 +844,15 @@ void ui_set_attr(WINDOW *win, const col_attr_t *col, int pair);
 /* Clears attribute of the window. */
 void ui_drop_attr(WINDOW *win);
 
+/* Asks the terminal to hold off rendering until ui_sync_update_end() (DEC
+ * private mode 2026, synchronized output), so that clearing of the preview
+ * area and the graphics drawn over it reach the screen as one frame.
+ * Terminals without support for the mode ignore it. */
+void ui_sync_update_begin(void);
+
+/* Lets the terminal render what was drawn since ui_sync_update_begin(). */
+void ui_sync_update_end(void);
+
 struct strlist_t;
 
 /* Outputs lines into terminal circumventing curses.  Positions cursor at the

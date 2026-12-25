@@ -37,7 +37,7 @@
 #include <stddef.h> /* NULL size_t wchar_t */
 #include <stdint.h> /* uint64_t */
 #include <stdlib.h> /* abs() free() */
-#include <stdio.h> /* snprintf() vsnprintf() */
+#include <stdio.h> /* fflush() fputs() snprintf() vsnprintf() */
 #include <string.h> /* memset() strcat() strcmp() strcpy() strdup() strlen() */
 #include <wchar.h> /* wint_t wcslen() */
 
@@ -3067,6 +3067,20 @@ ui_drop_attr(WINDOW *win)
 	{
 		wattrset(win, 0);
 	}
+}
+
+void
+ui_sync_update_begin(void)
+{
+	fputs("\033[?2026h", stdout);
+	fflush(stdout);
+}
+
+void
+ui_sync_update_end(void)
+{
+	fputs("\033[?2026l", stdout);
+	fflush(stdout);
 }
 
 void

@@ -341,6 +341,10 @@ view_file(const char path[], const preview_area_t *parea,
 	 * terminal emulator do actual refresh (at least some of them need this). */
 	if(kind != VK_TEXTUAL)
 	{
+		/* Clearing and drawing go out as one frame, otherwise the terminal may
+		 * show the cleared area in between, which looks like blinking since
+		 * graphics is redrawn on every redraw of the screen. */
+		ui_sync_update_begin();
 		qv_cleanup_area(parea, curr_stats.preview.cleanup_cmd);
 		usleep(cfg.graphics_delay);
 	}
@@ -364,6 +368,11 @@ view_file(const char path[], const preview_area_t *parea,
 		free_string_array(cache->lines.items, cache->lines.nitems);
 		cache->lines.items = copy_string_array(lines.items, lines.nitems);
 		cache->lines.nitems = lines.nitems;
+	}
+
+	if(kind != VK_TEXTUAL)
+	{
+		ui_sync_update_end();
 	}
 
 	return clear_cmd;
