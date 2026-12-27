@@ -755,6 +755,11 @@ build_path(char buf[], size_t buf_len, const char p1[], const char p2[])
 	else
 	{
 		size_t nchars = copy_str(buf, buf_len, p1);
+		if(nchars == buf_len)
+		{
+			/* Keep the terminating null when there's no room for a slash. */
+			return;
+		}
 		if(nchars == 1 || (nchars > 1 && buf[nchars - 2] != '/'))
 		{
 			/* p1 is either empty or doesn't end with a slash, so overwrite \0. */

@@ -20,6 +20,20 @@ TEST(non_empty_parts)
 	assert_string_equal("a/b", path);
 }
 
+TEST(full_buffer_keeps_terminating_null)
+{
+	char path[4];
+
+	build_path(path, sizeof(path), "abc", "file");
+	assert_n_array_equal("abc", path, 4);
+
+	build_path(path, sizeof(path), "abcd", "file");
+	assert_n_array_equal("abc", path, 4);
+
+	build_path(path, sizeof(path), "ab", "file");
+	assert_n_array_equal("ab/", path, 4);
+}
+
 TEST(empty_head)
 {
 	char path[PATH_MAX + 1];

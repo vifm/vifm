@@ -383,6 +383,8 @@
 	actually writable, but the UX might be different (no dialog).  Patch by
 	Sergei Khorev (a.k.a. khorser).
 
+	Fixed displaying long paths in a custom view in a narrow pane.
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.
