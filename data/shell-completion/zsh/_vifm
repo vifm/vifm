@@ -10,6 +10,8 @@ _path_or_hyphen() {
 }
 
 _arguments -C -s \
+  '*--left[use the left or top pane for the next path, --select or --choose-dir]' \
+  '*--right[use the right or bottom pane for the next path, --select or --choose-dir]' \
   '--select[open parent directory of the given path and select specified file in it]:path:_files' \
   '-f[makes vifm instead of opening files write selection to $VIFM/vimfiles and quit]' \
   '-1[accept at most 1 item when choosing]' \

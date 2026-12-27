@@ -37,6 +37,7 @@
 
 struct config_t;
 struct dir_entry_t;
+struct view_t;
 
 /* Orientation of a split. */
 typedef enum
@@ -200,6 +201,7 @@ typedef struct
 	int choose_one;         /* Choose at most one item. */
 	char *chosen_files_out; /* Destination for writing chosen files. */
 	char *chosen_dir_out;   /* Destination for writing chosen directory. */
+	const struct view_t *chosen_dir_view; /* NULL for the active pane on exit. */
 	char *output_delimiter; /* Delimiter for writing out list of paths. */
 
 	char *on_choose; /* Command to execute on picking files. */
@@ -251,9 +253,9 @@ TermState stats_update_term_state(int screen_x, int screen_y);
  * files. */
 void stats_set_chosen_files_out(const char output[]);
 
-/* Sets output location (curr_stats.chosen_dir_out) for last visited
- * directory. */
-void stats_set_chosen_dir_out(const char output[]);
+/* Sets output location and source pane for the last visited directory.
+ * A NULL view picks the active pane at exit. */
+void stats_set_chosen_dir_out(const char output[], const struct view_t *view);
 
 /* Sets delimiter (curr_stats.output_delimiter) for separating multiple paths in
  * output. */

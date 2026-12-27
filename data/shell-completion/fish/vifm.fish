@@ -11,6 +11,8 @@ function __fish_complete_hyphen
 end
 
 complete -c vifm    -F                            -a "(__fish_complete_hyphen)"
+complete -c vifm    -F        -l "left"                                                 -d "Use the left or top pane for the next path, --select or --choose-dir"
+complete -c vifm    -F        -l "right"                                                -d "Use the right or bottom pane for the next path, --select or --choose-dir"
 complete -c vifm -r -F        -l "select"                                               -d "Open parent directory of the given path and select specified file in it"
 complete -c vifm    -f -s "f"                                                           -d "Make vifm instead of opening files write selection to \$VIFM/vifmfiles and quit"
 complete -c vifm    -f -s "1"                                                           -d "Accept at most 1 item when choosing"

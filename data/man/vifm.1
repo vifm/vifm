@@ -39,11 +39,24 @@ Specifying two directories triggers split view even when vifm was in single-view
 mode on finishing previous run.  To suppress this behaviour :only command can be
 put in the vifmrc file.
 .LP
-When only one path argument is found on command-line, the left/top pane is
-automatically set as the current view.
+By default, paths go to the left/top pane first, then to the right/bottom
+pane.  When a path is given for just one pane, that pane becomes active.
 .LP
 Paths to files are also allowed in case you want vifm to start with some
 archive opened.
+.TP
+.BI "\-\-left, \-\-right"
+Use the left/top or right/bottom pane for the next path, \-\-select or
+\-\-choose\-dir.  For example, to select a file in the right pane of a running
+instance while leaving the left pane alone:
+.EX
+  vifm \-\-remote \-\-right \-\-select /photos/c.png
+.EE
+To open the current directory in the right pane and report that pane's
+directory on exit even if the left pane is active:
+.EX
+  vifm \-\-right . \-\-right \-\-choose\-dir \-
+.EE
 .TP
 .BI "\-\-select <path>"
 Open parent directory of the given path and select specified file in it.
@@ -60,8 +73,9 @@ Sets output file to write selection into on exit instead of opening files.
 "\-" means standard output.  Use empty value to disable it.
 .TP
 .BI "\-\-choose-dir <path>|\-"
-Sets output file to write last visited directory into on exit.  "\-" means
-standard output.  Use empty value to disable it.
+Sets output file to write the directory of the specified pane into on exit.
+Defaults to the active pane at exit.  "\-" means standard output.  Use empty
+value to disable it.
 .TP
 .BI "\-\-delimiter <delimiter>"
 Sets separator for list of file paths written out by vifm.  Empty value means

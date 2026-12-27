@@ -25,6 +25,8 @@
 #include "compat/fs_limits.h"
 #include "utils/string_array.h"
 
+struct view_t;
+
 /* Set of arguments that are processed at the same time. */
 typedef enum
 {
@@ -49,6 +51,7 @@ typedef struct
 	int choose_one;                      /* Choose at most one item. */
 	char chosen_files_out[PATH_MAX + 1]; /* Output for file picking. */
 	char chosen_dir_out[PATH_MAX + 1];   /* Output for directory picking. */
+	const struct view_t *chosen_dir_view; /* NULL for the active pane on exit. */
 	const char *delimiter;               /* Delimiter for list of picked files. */
 	const char *on_choose;               /* Action to perform on chosen files. */
 

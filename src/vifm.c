@@ -548,10 +548,9 @@ check_path_for_file(view_t *view, const char path[], int handle)
 static int
 need_to_switch_active_pane(const char lwin_path[], const char rwin_path[])
 {
-	/* Forces view switch when path is specified for invisible pane. */
-	return lwin_path[0] != '\0'
-	    && rwin_path[0] == '\0'
-	    && curr_view != &lwin;
+	const int left = (lwin_path[0] != '\0');
+	const int right = (rwin_path[0] != '\0');
+	return left != right && curr_view != (left ? &lwin : &rwin);
 }
 
 /* Evaluates expression from a remote instance.  Returns newly allocated string
@@ -679,7 +678,12 @@ vifm_choose_files(view_t *view, int nfiles, char *files[])
 static void _gnuc_noreturn
 vifm_leave(int exit_code, int cquit)
 {
-	vim_write_dir(cquit ? "" : flist_get_dir(curr_view));
+	const view_t *view = curr_stats.chosen_dir_view;
+	if(view == NULL)
+	{
+		view = curr_view;
+	}
+	vim_write_dir(cquit ? "" : flist_get_dir(view));
 
 	if(cquit && exit_code == EXIT_SUCCESS)
 	{
