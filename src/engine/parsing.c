@@ -65,7 +65,7 @@
 #define CMD_LINE_LENGTH_MAX 4096
 
 /* Maximum number of characters in option's name. */
-static const size_t OPTION_NAME_MAX = 64;
+enum { OPTION_NAME_MAX = 64 };
 
 /* Supported types of tokens. */
 typedef enum
