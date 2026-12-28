@@ -133,6 +133,7 @@ static void calc_vlines(void);
 static void calc_vlines_wrapped(modview_info_t *vi);
 static void calc_vlines_non_wrapped(modview_info_t *vi);
 static void draw(void);
+static void draw_contents(void);
 static int get_part(const char line[], int offset, size_t max_len, char part[]);
 static void display_error(const char error_msg[]);
 static void cmd_ctrl_l(key_info_t key_info, keys_info_t *keys_info);
@@ -604,7 +605,7 @@ redraw(void)
 {
 	ui_view_title_update(vi->view);
 	calc_vlines();
-	draw();
+	draw_contents();
 }
 
 /* Recalculates virtual lines of a view if display options require it. */
@@ -658,8 +659,22 @@ calc_vlines_non_wrapped(modview_info_t *vi)
 	}
 }
 
+/* Draws the view after scrolling or searching. */
 static void
 draw(void)
+{
+	/* Output of a pass-through previewer is sent to the terminal as a whole and
+	 * doesn't depend on scrolling.  Drawing it again would clear it and send it
+	 * anew for nothing. */
+	if(vi->kind != VK_PASS_THROUGH)
+	{
+		draw_contents();
+	}
+}
+
+/* Draws contents of the view. */
+static void
+draw_contents(void)
 {
 	int l, vl;
 	const int height = ui_qv_height(vi->view);

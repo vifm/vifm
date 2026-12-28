@@ -73,6 +73,8 @@ typedef struct vcache_entry_t
 	unsigned int truncated : 1;
 	/* Value of toptreestats for this entry. */
 	unsigned int top_tree_stats : 1;
+	/* Whether output is for pass-through, which is shown only when complete. */
+	unsigned int pass_through : 1;
 }
 vcache_entry_t;
 
@@ -147,9 +149,14 @@ vcache_check(vcache_is_previewed_cb is_previewed)
 	size_t i;
 	for(i = 0U; i < DA_SIZE(cache); ++i)
 	{
-		if(cache[i]->job != NULL)
+		vcache_entry_t *centry = cache[i];
+		if(centry->job != NULL)
 		{
-			changed |= (pull_async(cache[i]) && is_previewed(cache[i]->path));
+			const int updated = pull_async(centry);
+			/* Incomplete pass-through output isn't returned by vcache_lookup(), so
+			 * there is nothing new to show until the job is done. */
+			const int visible = (!centry->pass_through || centry->job == NULL);
+			changed |= (updated && visible && is_previewed(centry->path));
 		}
 	}
 
@@ -196,6 +203,7 @@ vcache_lookup(const char full_path[], const char viewer[], MacroFlags flags,
 		}
 	}
 
+	centry->pass_through = (kind == VK_PASS_THROUGH);
 	update_cache_entry(centry, full_path, viewer, flags, max_lines, error);
 
 	if(sync)
