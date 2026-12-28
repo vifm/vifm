@@ -352,54 +352,74 @@ esc_print_line(const char line[], WINDOW *win, int column, int row,
 {
 	const char *curr = line;
 	size_t pos = 0U;
-	checked_wmove(win, row, column);
+	max_width = MAX(max_width, 0);
+
+	/* Marks positions taken by right halves of double-width characters. */
+	char right_half[max_width + 1];
+	memset(right_half, 0, sizeof(right_half));
 
 	/* Attributes are set at the beginning of each line and after state change. */
 	apply_state(win, state);
 
 	while(pos <= (size_t)max_width && *curr != '\0')
 	{
+		if(*curr == '\b')
+		{
+			pos -= (pos > 0U);
+			++curr;
+			continue;
+		}
+
+		/* Printing over a half of a character makes terminal and curses disagree
+		 * about contents of the line, replace the whole character instead. */
+		if(*curr != '\033')
+		{
+			pos -= right_half[pos];
+		}
+
 		size_t screen_width;
 		const char *const char_str = strchar2str(curr, pos, &screen_width);
+		const size_t start = pos;
 		pos += screen_width;
-		if(pos <= (size_t)max_width)
+		if(pos > (size_t)max_width)
 		{
-			if(!dry_run || screen_width == 0)
-			{
-				/* Compute real screen width by how much cursor was moved.  Sometimes
-				 * character width differs from what it should be. */
-				int old_x = getcurx(win);
-
-				print_char_esc(win, char_str, state);
-
-				int new_x = getcurx(win);
-				if(new_x < old_x)
-				{
-					new_x += getmaxx(win);
-				}
-				pos += (new_x - old_x) - screen_width;
-			}
-
-			if(*curr == '\b')
-			{
-				if(!dry_run)
-				{
-					int y, x;
-					getyx(win, y, x);
-					if(x > 0)
-					{
-						checked_wmove(win, y, x - 1);
-					}
-				}
-
-				if(pos > 0)
-				{
-					pos--;
-				}
-			}
-
-			curr += get_char_width_esc(curr);
+			break;
 		}
+
+		if(*curr == '\033')
+		{
+			print_char_esc(win, char_str, state);
+		}
+		/* A zero-width character is added to the cell on the left of the cursor.
+		 * That's a wrong one at the start of a line and in the bottom right corner
+		 * of a window, which the cursor can't leave. */
+		else if(!dry_run && pos != 0U &&
+				!(column + (int)start == getmaxx(win) && getcury(win) == row))
+		{
+			/* After the last column the cursor is already on the next line. */
+			if(column + (int)start < getmaxx(win))
+			{
+				checked_wmove(win, row, column + start);
+			}
+			print_char_esc(win, char_str, state);
+
+			/* Sometimes character width differs from what it should be, so use
+			 * position of the cursor unless it's on the next line or can't move past
+			 * the last column. */
+			if(getcury(win) == row && getcurx(win) != getmaxx(win) - 1)
+			{
+				pos = getcurx(win) - column;
+			}
+		}
+
+		if(pos > start && pos <= (size_t)max_width)
+		{
+			memset(&right_half[start], 0, pos - start + 1U);
+			right_half[start + 1U] = (pos - start == 2U)
+			                      && vifm_wcwidth(get_first_wchar(char_str)) == 2;
+		}
+
+		curr += get_char_width_esc(curr);
 	}
 	*printed = pos;
 
