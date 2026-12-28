@@ -383,6 +383,11 @@
 	actually writable, but the UX might be different (no dialog).  Patch by
 	Sergei Khorev (a.k.a. khorser).
 
+	Fixed :~ filename modifier treating paths that merely start with the name
+	of the home directory as being inside of it ("/home/username" turned into
+	"~name" when home directory is "/home/user").  Patch by Amal
+	Saidov (a.k.a. amalsaidov).
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.

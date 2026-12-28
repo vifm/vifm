@@ -154,14 +154,14 @@ apply_p_mod(const char *path, const char *parent, char *buf, size_t buf_len)
 static int
 apply_tilde_mod(const char *path, char *buf, size_t buf_len)
 {
-	size_t home_len = strlen(cfg.home_dir);
-	if(strnoscmp(path, cfg.home_dir, home_len - 1) != 0)
+	if(!path_starts_with(path, cfg.home_dir))
 	{
 		copy_str(buf, buf_len, path);
 		return 0;
 	}
 
-	snprintf(buf, buf_len, "~%s", path + home_len - 1);
+	/* cfg.home_dir always ends with a slash. */
+	snprintf(buf, buf_len, "~%s", path + strlen(cfg.home_dir) - 1);
 	return 0;
 }
 
