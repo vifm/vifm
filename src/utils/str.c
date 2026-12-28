@@ -20,12 +20,12 @@
 #include "str.h"
 
 #include <ctype.h> /* tolower() isspace() */
-#include <limits.h> /* INT_MAX INT_MIN LONG_MAX LONG_MIN */
+#include <limits.h> /* INT_MAX INT_MIN LONG_MAX LONG_MIN MB_LEN_MAX */
 #include <stdarg.h> /* va_list va_start() va_copy() va_end() */
 #include <stddef.h> /* NULL size_t wchar_t */
 #include <stdio.h> /* snprintf() */
-#include <stdlib.h> /* free() malloc() mbstowcs() memmove() memset() realloc()
-                       strtol() wcstombs() */
+#include <stdlib.h> /* free() malloc() mblen() mbstowcs() memmove() memset()
+                       realloc() strtol() wcstombs() */
 #include <string.h> /* memcpy() strdup() strncmp() strlen() strcmp() strchr()
                        strrchr() strncpy() strcspn() strspn() */
 #include <wchar.h> /* wint_t vswprintf() */
@@ -928,8 +928,16 @@ wchar_t
 get_first_wchar(const char str[])
 {
 #ifndef _WIN32
+	/* Convert only one character, the ones after it can be invalid.  Not using
+	 * mbtowc(), because it can keep part of the output for the next call. */
+	char first[MB_LEN_MAX + 1] = {};
 	wchar_t wc[2] = {};
-	return (mbstowcs(wc, str, ARRAY_LEN(wc)) == (size_t)-1)
+	const int len = mblen(str, MB_CUR_MAX);
+	if(len > 0)
+	{
+		memcpy(first, str, len);
+	}
+	return (len == -1 || mbstowcs(wc, first, ARRAY_LEN(wc)) == (size_t)-1)
 	     ? (unsigned char)str[0]
 	     : wc[0];
 #else

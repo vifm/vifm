@@ -388,6 +388,10 @@
 	"~name" when home directory is "/home/user").  Patch by Amal
 	Saidov (a.k.a. amalsaidov).
 
+	Fixed preview of binary files and of text with invalid characters being drawn
+	outside of its pane.  Thanks to Tom (a.k.a. TomJansen) and Rostislav
+	Tolushkin (a.k.a. nullptr-deref).
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.
