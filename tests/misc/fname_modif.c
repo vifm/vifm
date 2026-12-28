@@ -221,14 +221,18 @@ TEST(colon_tilde_compares_paths_correctly)
 	MacroFlags flags;
 	char *expanded;
 
-	strcpy(rwin.curr_dir, "/rwin_lwin");
+	/* The bug was triggered by the matching prefix (after stripping the slash),
+	 * hence the check which makes sure the test remains valid. */
+	strcpy(rwin.curr_dir, "/rwin-suffix");
+	assert_success(strncmp(rwin.curr_dir, cfg.home_dir,
+				strlen(cfg.home_dir) - 1));
 
 	expanded = ma_expand("echo %C:p:~", "", &flags, MER_SHELL);
-	assert_string_equal("echo " SL "rwin_lwin" SL "rfile5", expanded);
+	assert_string_equal("echo " SL "rwin-suffix" SL "rfile5", expanded);
 	free(expanded);
 
 	expanded = ma_expand("echo %D:~", "", &flags, MER_SHELL);
-	assert_string_equal("echo " SL "rwin_lwin", expanded);
+	assert_string_equal("echo " SL "rwin-suffix", expanded);
 	free(expanded);
 }
 
