@@ -368,7 +368,10 @@ tabs_goto_pane(int idx)
 	ptabs->current = idx;
 
 	stats_set_quickview(curr_stats.preview.on);
-	ui_view_schedule_redraw(curr_view);
+	/* Not scheduling a redraw of the view, because that's done before the full
+	 * redraw which follows it and the layout might be about to change (e.g., the
+	 * tab line), see tabs_goto_global(). */
+	stats_redraw_later();
 
 	load_view_options(curr_view);
 
@@ -439,8 +442,10 @@ tabs_goto_global(int idx)
 	current_gtab = idx;
 
 	stats_set_quickview(curr_stats.preview.on);
-	ui_view_schedule_redraw(&lwin);
-	ui_view_schedule_redraw(&rwin);
+	/* Redraw the whole screen at once.  Views with a scheduled redraw are drawn
+	 * first, which happens before the layout is updated for the new tab (tab line,
+	 * splitter, number of windows), and then everything is redrawn anyway. */
+	stats_redraw_later();
 
 	load_view_options(curr_view);
 

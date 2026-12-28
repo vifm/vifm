@@ -33,6 +33,7 @@
 #include "../../utils/macros.h"
 #include "../../utils/utils.h"
 #include "../../filelist.h"
+#include "../../flist_sel.h"
 #include "../../status.h"
 #include "../modes.h"
 #include "../wk.h"
@@ -267,7 +268,10 @@ leave_sort_mode(void)
 {
 	vle_mode_set(NORMAL_MODE, VMT_PRIMARY);
 
-	ui_view_reset_selection_and_reload(view);
+	/* Not reloading the view, because the dialog doesn't change the list and the
+	 * redraw below draws it anyway.  Drawing it here would also draw preview of
+	 * the current file right before redrawing it again. */
+	flist_sel_stash(view);
 
 	stats_redraw_later();
 }
