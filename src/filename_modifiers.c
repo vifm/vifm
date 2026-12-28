@@ -154,14 +154,18 @@ apply_p_mod(const char *path, const char *parent, char *buf, size_t buf_len)
 static int
 apply_tilde_mod(const char *path, char *buf, size_t buf_len)
 {
-	size_t home_len = strlen(cfg.home_dir);
-	if(strnoscmp(path, cfg.home_dir, home_len - 1) != 0)
+	/* cfg.home_dir always ends with a slash, the match must end at a path
+	 * component boundary to not treat "/home/username" as being inside of
+	 * "/home/user/". */
+	const size_t len = strlen(cfg.home_dir) - 1;
+	if(strnoscmp(path, cfg.home_dir, len) != 0 ||
+			(path[len] != '\0' && path[len] != '/'))
 	{
 		copy_str(buf, buf_len, path);
 		return 0;
 	}
 
-	snprintf(buf, buf_len, "~%s", path + home_len - 1);
+	snprintf(buf, buf_len, "~%s", path + len);
 	return 0;
 }
 

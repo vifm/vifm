@@ -216,6 +216,22 @@ TEST(colon_tilde)
 	free(expanded);
 }
 
+TEST(colon_tilde_compares_paths_correctly)
+{
+	MacroFlags flags;
+	char *expanded;
+
+	strcpy(rwin.curr_dir, "/rwin_lwin");
+
+	expanded = ma_expand("echo %C:p:~", "", &flags, MER_SHELL);
+	assert_string_equal("echo " SL "rwin_lwin" SL "rfile5", expanded);
+	free(expanded);
+
+	expanded = ma_expand("echo %D:~", "", &flags, MER_SHELL);
+	assert_string_equal("echo " SL "rwin_lwin", expanded);
+	free(expanded);
+}
+
 TEST(colon_dot)
 {
 	MacroFlags flags;
