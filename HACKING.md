@@ -167,7 +167,7 @@ of changes of each kind.
     |  |  |-- dirstack_menu.c - handles :dirs menu
     |  |  |-- filetypes_menu.c - handles :file menu
     |  |  |-- find_menu.c - handles :file menu
-    |  |  |-- grep_menu.c - hanldes :grep menu
+    |  |  |-- grep_menu.c - handles :grep menu
     |  |  |-- history_menu.c - handles :history command menus except directory
     |  |  |                    history
     |  |  |-- jobs_menu.c - handles :jobs menu
@@ -227,7 +227,7 @@ of changes of each kind.
     |  |  |
     |  |  |-- private/ - internal headers of utilities
     |  |  |-- cancellation.c - kind of cancellation token
-    |  |  |-- darray.c - macros for managin dynamic arrays
+    |  |  |-- darray.c - macros for managing dynamic arrays
     |  |  |-- dynarray.c - array reallocation with fewer memory copies
     |  |  |-- env.c - environment variables related functions
     |  |  |-- event_nix.c - pipe() wrapper to interrupt selector
