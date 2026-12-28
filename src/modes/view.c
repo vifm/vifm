@@ -670,6 +670,14 @@ draw(void)
 
 	if(vi->kind != VK_TEXTUAL)
 	{
+		/* Clearing and drawing go out as one frame (see view_file() in
+		 * ui/quickview.c). */
+		const int sync = (vi->kind == VK_PASS_THROUGH);
+		if(sync)
+		{
+			ui_sync_update_begin();
+		}
+
 		cleanup(vi);
 
 		(void)get_view_data(vi, vi->filename);
@@ -679,6 +687,15 @@ draw(void)
 			strlist_t list = { .nitems = vi->nlines, .items = vi->lines };
 			ui_pass_through(&list, vi->view->win, ui_qv_left(vi->view),
 					ui_qv_top(vi->view));
+		}
+
+		if(sync)
+		{
+			ui_sync_update_end();
+		}
+
+		if(vi->kind == VK_PASS_THROUGH)
+		{
 			return;
 		}
 

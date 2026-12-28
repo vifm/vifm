@@ -341,6 +341,15 @@ view_file(const char path[], const preview_area_t *parea,
 	 * terminal emulator do actual refresh (at least some of them need this). */
 	if(kind != VK_TEXTUAL)
 	{
+		if(kind == VK_PASS_THROUGH)
+		{
+			/* Clearing and drawing go out as one frame, otherwise the terminal may
+			 * show the cleared area in between, which looks like blinking.  Not done
+			 * for other graphics: it can be drawn by an external program past the
+			 * terminal, which must have cleared the area by then. */
+			ui_sync_update_begin();
+		}
+
 		qv_cleanup_area(parea, curr_stats.preview.cleanup_cmd);
 		usleep(cfg.graphics_delay);
 	}
@@ -364,6 +373,11 @@ view_file(const char path[], const preview_area_t *parea,
 		free_string_array(cache->lines.items, cache->lines.nitems);
 		cache->lines.items = copy_string_array(lines.items, lines.nitems);
 		cache->lines.nitems = lines.nitems;
+	}
+
+	if(kind == VK_PASS_THROUGH)
+	{
+		ui_sync_update_end();
 	}
 
 	return clear_cmd;
