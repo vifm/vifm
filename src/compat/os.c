@@ -53,7 +53,9 @@ int
 os_access(const char pathname[], int mode)
 {
 	wchar_t *const utf16_pathname = utf8_to_utf16(pathname);
-	const int result = _waccess(utf16_pathname, mode);
+	/* There is no check for being executable on Windows.  MSVCRT ignores X_OK, but
+	 * UCRT fails with EINVAL. */
+	const int result = _waccess(utf16_pathname, mode & ~X_OK);
 	free(utf16_pathname);
 	return result;
 }
