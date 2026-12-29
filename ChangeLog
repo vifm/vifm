@@ -388,6 +388,9 @@
 	"~name" when home directory is "/home/user").  Patch by Amal
 	Saidov (a.k.a. amalsaidov).
 
+	Fixed crashes on putting files again after cancelling a conflict prompt and on
+	putting directories along with files inside of them over existing ones.
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.

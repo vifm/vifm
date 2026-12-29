@@ -70,6 +70,7 @@ static int is_dir_clash(const char src_path[], const char dst_dir[]);
 static int put_files_i(view_t *view, int start);
 static void update_cursor_position(view_t *view);
 static int put_next(int force);
+static void exclude_file(int index);
 static int unprocessed_dirs_present(void);
 TSTATIC OpsResult merge_dirs(const char src[], const char dst[], ops_t *ops);
 static int handle_clashing(int move, const char src[], const char dst[]);
@@ -91,8 +92,9 @@ static char cmp_mark(int cmp);
  * the process. */
 static struct
 {
-	const reg_t *reg;    /* Register used for the operation. */
-	int *file_order;     /* Defines custom ordering of files in register. */
+	int reg_name;        /* Name of the register used for the operation. */
+	strlist_t files;     /* Files of the register, excluded ones are NULL. */
+	int *file_order;     /* Defines custom ordering of files. */
 	view_t *view;        /* View in which operation takes place. */
 	CopyMoveLikeOp op;   /* Type of current operation. */
 	int index;           /* Index of the next file of the register to process. */
@@ -310,7 +312,9 @@ initiate_put_files(view_t *view, int at, CopyMoveLikeOp op, const char descr[],
 	reset_put_confirm(op, descr, dst_dir);
 
 	put_confirm.op = op;
-	put_confirm.reg = reg;
+	put_confirm.reg_name = reg->name;
+	put_confirm.files.items = copy_string_array(reg->files, reg->nfiles);
+	put_confirm.files.nitems = reg->nfiles;
 	put_confirm.view = view;
 	put_confirm.deep = deep;
 
@@ -369,6 +373,7 @@ reset_put_confirm(CopyMoveLikeOp main_op, const char descr[],
 	fops_free_ops(put_confirm.ops);
 	free(put_confirm.dst_name);
 	free(put_confirm.dst_dir);
+	free_string_array(put_confirm.files.items, put_confirm.files.nitems);
 	free(put_confirm.file_order);
 	free_string_array(put_confirm.put.items, put_confirm.put.nitems);
 	free(put_confirm.last_conflict);
@@ -400,14 +405,15 @@ cmlo_to_op(CopyMoveLikeOp op)
 	}
 }
 
-/* Compares two entries by the depth of their real paths.  Returns positive
+/* Compares two entries by the depth of their real paths and then by their
+ * original order, which qsort() doesn't necessarily preserve.  Returns positive
  * value if one is greater than two, zero if they are equal, otherwise negative
  * value is returned. */
 static int
 path_depth_sort(const void *one, const void *two)
 {
-	const char *s = put_confirm.reg->files[*(const int *)one];
-	const char *t = put_confirm.reg->files[*(const int *)two];
+	const char *s = put_confirm.files.items[*(const int *)one];
+	const char *t = put_confirm.files.items[*(const int *)two];
 
 	char s_real[PATH_MAX + 1], t_real[PATH_MAX + 1];
 
@@ -420,7 +426,8 @@ path_depth_sort(const void *one, const void *two)
 		copy_str(t_real, sizeof(t_real), t);
 	}
 
-	return SORT_CMP(chars_in_str(t_real, '/'), chars_in_str(s_real, '/'));
+	const int cmp = SORT_CMP(chars_in_str(t_real, '/'), chars_in_str(s_real, '/'));
+	return (cmp == 0 ? SORT_CMP(*(const int *)one, *(const int *)two) : cmp);
 }
 
 /* Checks whether moving the file into specified directory might potentially
@@ -448,7 +455,7 @@ put_files_i(view_t *view, int start)
 		char undo_msg[COMMAND_GROUP_INFO_LEN + 1];
 		const char *descr;
 		const int from_trash =
-			trash_has_path(put_confirm.reg->files[put_confirm.file_order[0]]);
+			trash_has_path(put_confirm.files.items[put_confirm.file_order[0]]);
 
 		if(put_confirm.op == CMLO_LINK_ABS)
 		{
@@ -475,7 +482,7 @@ put_files_i(view_t *view, int start)
 		return 1;
 	}
 
-	while(put_confirm.index < put_confirm.reg->nfiles)
+	while(put_confirm.index < put_confirm.files.nitems)
 	{
 		int put_result;
 
@@ -499,7 +506,6 @@ put_files_i(view_t *view, int start)
 	fops_free_ops(put_confirm.ops);
 	put_confirm.ops = NULL;
 
-	regs_pack(put_confirm.reg->name);
 	update_cursor_position(view);
 
 	const char *operation = "put";
@@ -569,7 +575,7 @@ update_cursor_position(view_t *view)
 static int
 put_next(int force)
 {
-	char *filename;
+	const char *filename;
 	const char *const dst_dir = put_confirm.dst_dir;
 	struct stat src_st;
 	char src_buf[PATH_MAX + 1], dst_buf[PATH_MAX + 1];
@@ -589,25 +595,24 @@ put_next(int force)
 	force = force || put_confirm.overwrite_all || put_confirm.merge_all;
 	merge = put_confirm.merge || put_confirm.merge_all;
 
-	filename = put_confirm.reg->files[put_confirm.file_order[put_confirm.index]];
+	filename = put_confirm.files.items[put_confirm.file_order[put_confirm.index]];
 	if(filename == NULL)
 	{
 		/* This file has been excluded from processing. */
 		return 0;
 	}
 
-	chosp(filename);
-	if(os_lstat(filename, &src_st) != 0)
+	copy_str(src_buf, sizeof(src_buf), filename);
+	chosp(src_buf);
+	if(os_lstat(src_buf, &src_st) != 0)
 	{
 		/* File isn't there, assume that it's fine and don't error in this case. */
 		return 0;
 	}
 
-	from_trash = trash_has_path(filename);
+	from_trash = trash_has_path(src_buf);
 	move = put_confirm.op == CMLO_MOVE
 	    || (put_confirm.op == CMLO_COPY && from_trash);
-
-	copy_str(src_buf, sizeof(src_buf), filename);
 
 	const char *dst_name = put_confirm.dst_name;
 	if(dst_name == NULL)
@@ -710,7 +715,7 @@ put_next(int force)
 		op = OP_SYMLINK;
 		if(put_confirm.op == CMLO_LINK_REL)
 		{
-			copy_str(src_buf, sizeof(src_buf), make_rel_path(filename, dst_dir));
+			copy_str(src_buf, sizeof(src_buf), make_rel_path(src_buf, dst_dir));
 		}
 	}
 	else if(put_confirm.append)
@@ -727,7 +732,7 @@ put_next(int force)
 		op = merge ? OP_COPYF : OP_COPY;
 	}
 
-	fops_progress_msg("Putting", put_confirm.index, put_confirm.reg->nfiles);
+	fops_progress_msg("Putting", put_confirm.index, put_confirm.files.nitems);
 
 	void *flags = ops_flags(put_confirm.deep ? DF_DEEP_COPY : DF_NONE);
 
@@ -825,9 +830,7 @@ put_next(int force)
 		++put_confirm.processed;
 		if(move)
 		{
-			update_string(
-					&put_confirm.reg->files[put_confirm.file_order[put_confirm.index]],
-					NULL);
+			exclude_file(put_confirm.index);
 		}
 
 		char dst_path[PATH_MAX + 1];
@@ -839,15 +842,25 @@ put_next(int force)
 	return 0;
 }
 
+/* Excludes a file from further processing and removes it from the register.  The
+ * index is that of put_confirm.file_order. */
+static void
+exclude_file(int index)
+{
+	char **const file = &put_confirm.files.items[put_confirm.file_order[index]];
+	regs_remove(put_confirm.reg_name, *file);
+	update_string(file, NULL);
+}
+
 /* Checks whether current or any other unprocessed paths point to directories.
  * Returns non-zero if so, otherwise zero is returned. */
 static int
 unprocessed_dirs_present(void)
 {
 	int i;
-	for(i = put_confirm.index; i < put_confirm.reg->nfiles; ++i)
+	for(i = put_confirm.index; i < put_confirm.files.nitems; ++i)
 	{
-		const char *path = put_confirm.reg->files[put_confirm.file_order[i]];
+		const char *path = put_confirm.files.items[put_confirm.file_order[i]];
 		if(path == NULL)
 		{
 			/* This file has been excluded from processing. */
@@ -963,10 +976,16 @@ handle_clashing(int move, const char src[], const char dst[])
 	vle_textbuf *const lost = vle_tb_create();
 	vle_textbuf *const to_exclude = vle_tb_create();
 
-	for(i = put_confirm.index + 1; i < put_confirm.reg->nfiles; ++i)
+	for(i = put_confirm.index + 1; i < put_confirm.files.nitems; ++i)
 	{
 		const char *const another_src =
-			put_confirm.reg->files[put_confirm.file_order[i]];
+			put_confirm.files.items[put_confirm.file_order[i]];
+		if(another_src == NULL)
+		{
+			/* This file has been excluded from processing. */
+			continue;
+		}
+
 		const int sub_path = is_in_subtree(another_src, src, 0);
 		if(is_in_subtree(another_src, dst, 0) && !sub_path)
 		{
@@ -1015,14 +1034,14 @@ handle_clashing(int move, const char src[], const char dst[])
 				return 1;
 		}
 
-		for(i = put_confirm.index + 1; i < put_confirm.reg->nfiles; ++i)
+		for(i = put_confirm.index + 1; i < put_confirm.files.nitems; ++i)
 		{
-			char **const another_src =
-				&put_confirm.reg->files[put_confirm.file_order[i]];
-			const int sub_path = is_in_subtree(*another_src, src, 0);
-			if(is_in_subtree(*another_src, dst, 0) && !sub_path)
+			const char *const another_src =
+				put_confirm.files.items[put_confirm.file_order[i]];
+			if(another_src != NULL && is_in_subtree(another_src, dst, 0) &&
+					!is_in_subtree(another_src, src, 0))
 			{
-				update_string(another_src, NULL);
+				exclude_file(i);
 			}
 		}
 	}
@@ -1035,13 +1054,13 @@ handle_clashing(int move, const char src[], const char dst[])
 				"The following paths got excluded from further processing:\n%s",
 				vle_tb_get_data(to_exclude));
 
-		for(i = put_confirm.index + 1; i < put_confirm.reg->nfiles; ++i)
+		for(i = put_confirm.index + 1; i < put_confirm.files.nitems; ++i)
 		{
-			char **const another_src =
-				&put_confirm.reg->files[put_confirm.file_order[i]];
-			if(is_in_subtree(*another_src, src, 0))
+			const char *const another_src =
+				put_confirm.files.items[put_confirm.file_order[i]];
+			if(another_src != NULL && is_in_subtree(another_src, src, 0))
 			{
-				update_string(another_src, NULL);
+				exclude_file(i);
 			}
 		}
 	}

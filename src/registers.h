@@ -72,6 +72,9 @@ void regs_reset(void);
 /* Clears register with specified name or does nothing if name is incorrect. */
 void regs_clear(int reg_name);
 
+/* Removes path to the file from a register if it's there. */
+void regs_remove(int reg_name, const char file[]);
+
 /* Packs registers file list by removing NULL entries in its list of files. */
 void regs_pack(int reg_name);
 
