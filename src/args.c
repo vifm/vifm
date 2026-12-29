@@ -27,6 +27,7 @@
 #include "compat/getopt.h"
 #include "compat/reallocarray.h"
 #include "modes/dialogs/msg_dialog.h"
+#include "ui/ui.h"
 #include "utils/fs.h"
 #include "utils/path.h"
 #include "utils/str.h"
@@ -40,9 +41,10 @@
 static void list_servers(void);
 static void get_path_or_std(const char dir[], const char arg[], char output[]);
 static void handle_arg_or_fail(const char arg[], int select, const char dir[],
-		args_t *args);
+		const view_t *pane, args_t *args);
+static void report_invalid_arg(const char arg[]);
 static int handle_path_spec(const char arg[], int select, const char dir[],
-		args_t *args);
+		const view_t *pane, args_t *args);
 static int is_path_arg(const char arg[]);
 static void parse_path(const char dir[], const char path[], char buf[]);
 static void process_general_args(args_t *args);
@@ -56,6 +58,8 @@ static void quit_on_arg_parsing(int code);
 static struct option long_opts[] = {
 	{ "logging",      optional_argument, .flag = NULL, .val = 'l' },
 	{ "no-configs",   no_argument,       .flag = NULL, .val = 'n' },
+	{ "left",         no_argument,       .flag = NULL, .val = '<' },
+	{ "right",        no_argument,       .flag = NULL, .val = '>' },
 	{ "select",       required_argument, .flag = NULL, .val = 's' },
 	{ "choose-files", required_argument, .flag = NULL, .val = 'F' },
 	{ "choose-dir",   required_argument, .flag = NULL, .val = 'D' },
@@ -81,6 +85,7 @@ void
 args_parse(args_t *args, int argc, char *argv[], const char dir[])
 {
 	int done = 0;
+	const view_t *pane = NULL;
 
 	/* Request getopt() reinitialization. */
 	optind = 0;
@@ -100,6 +105,8 @@ args_parse(args_t *args, int argc, char *argv[], const char dir[])
 				break;
 			case 'D': /* --choose-dir <path>|- */
 				get_path_or_std(dir, optarg, args->chosen_dir_out);
+				args->chosen_dir_view = pane;
+				pane = NULL;
 				break;
 			case 'd': /* --delimiter <delimiter> */
 				args->delimiter = optarg;
@@ -159,8 +166,15 @@ args_parse(args_t *args, int argc, char *argv[], const char dir[])
 				args->no_configs = 1;
 				break;
 
+			case '<': /* --left */
+				pane = &lwin;
+				break;
+			case '>': /* --right */
+				pane = &rwin;
+				break;
 			case 's': /* --select <path> */
-				handle_arg_or_fail(optarg, 1, dir, args);
+				handle_arg_or_fail(optarg, 1, dir, pane, args);
+				pane = NULL;
 				break;
 			case 1: /* Positional argument. */
 				if(argv[optind - 1][0] == '+')
@@ -174,7 +188,8 @@ args_parse(args_t *args, int argc, char *argv[], const char dir[])
 				}
 				else
 				{
-					handle_arg_or_fail(argv[optind - 1], 0, dir, args);
+					handle_arg_or_fail(argv[optind - 1], 0, dir, pane, args);
+					pane = NULL;
 				}
 				break;
 
@@ -197,6 +212,11 @@ args_parse(args_t *args, int argc, char *argv[], const char dir[])
 				done = 1;
 				break;
 		}
+	}
+
+	if(pane != NULL)
+	{
+		report_invalid_arg(pane == &lwin ? "--left" : "--right");
 	}
 
 	if(args->remote_cmds != NULL || args->remote_expr != NULL)
@@ -242,12 +262,12 @@ get_path_or_std(const char dir[], const char arg[], char output[])
 	}
 }
 
-/* Handles path command-line argument or fails with appropriate message.
- * Returns zero on successful handling, otherwise non-zero is returned. */
+/* Handles a path argument or reports an error. */
 static void
-handle_arg_or_fail(const char arg[], int select, const char dir[], args_t *args)
+handle_arg_or_fail(const char arg[], int select, const char dir[],
+		const view_t *pane, args_t *args)
 {
-	if(handle_path_spec(arg, select, dir, args) == 0)
+	if(handle_path_spec(arg, select, dir, pane, args) == 0)
 	{
 		if(strcmp(args->lwin_path, "-") == 0 && strcmp(args->rwin_path, "-") == 0)
 		{
@@ -258,6 +278,13 @@ handle_arg_or_fail(const char arg[], int select, const char dir[], args_t *args)
 		return;
 	}
 
+	report_invalid_arg(arg);
+}
+
+/* Reports a bad argument on startup or in a running instance. */
+static void
+report_invalid_arg(const char arg[])
+{
 	if(curr_stats.load_stage == 0)
 	{
 		show_help_msg(arg);
@@ -276,7 +303,8 @@ handle_arg_or_fail(const char arg[], int select, const char dir[], args_t *args)
 /* Handles path command-line argument.  Returns zero on successful handling,
  * otherwise non-zero is returned. */
 static int
-handle_path_spec(const char arg[], int select, const char dir[], args_t *args)
+handle_path_spec(const char arg[], int select, const char dir[],
+		const view_t *pane, args_t *args)
 {
 	const int cv_marker = (!select && strcmp(arg, "-") == 0);
 	/* XXX: should we use path_exists_at() here and in is_path_arg()? */
@@ -291,7 +319,7 @@ handle_path_spec(const char arg[], int select, const char dir[], args_t *args)
 		return 1;
 	}
 
-	if(args->lwin_path[0] != '\0')
+	if(pane == &rwin || (pane == NULL && args->lwin_path[0] != '\0'))
 	{
 		parse_path(dir, arg, args->rwin_path);
 		args->rwin_handle = !select;
@@ -409,6 +437,9 @@ show_help_msg(const char wrong_arg[])
 
 	puts("");
 	puts("Generic OPTIONs:");
+	puts("  --left | --right");
+	puts("      use the left/top or right/bottom pane for the next PATH, --select");
+	puts("      or --choose-dir.");
 	puts("  --select <path>");
 	puts("      navigate to <path> instead of entering/opening it (can appear before");
 	puts("      each PATH).");
@@ -434,7 +465,8 @@ show_help_msg(const char wrong_arg[])
 	puts("  --delimiter <delimiter>");
 	puts("      separator of multiple paths for --choose-files (newline by default).");
 	puts("  --choose-dir <path>|-");
-	puts("      on exit, write current location to <path> or print it (\"-\").");
+	puts("      on exit, write the directory of the specified pane (by default,");
+	puts("      the active pane) to <path> or print it (\"-\").");
 	puts("  --on-choose <command>");
 	puts("      on file open, run <command> with expanded macros in a shell and exit.");
 	puts("  -1");
@@ -527,7 +559,7 @@ process_other_args(args_t *args)
 
 	if(args->chosen_dir_out[0] != '\0')
 	{
-		stats_set_chosen_dir_out(args->chosen_dir_out);
+		stats_set_chosen_dir_out(args->chosen_dir_out, args->chosen_dir_view);
 	}
 
 	if(args->delimiter != NULL)

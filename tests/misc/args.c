@@ -7,6 +7,7 @@
 #include <test-utils.h>
 
 #include "../../src/compat/os.h"
+#include "../../src/ui/ui.h"
 #include "../../src/utils/fs.h"
 #include "../../src/utils/macros.h"
 #include "../../src/utils/path.h"
@@ -60,6 +61,63 @@ TEST(cmds_add_up)
 	args_free(&args);
 }
 
+TEST(select_can_target_the_right_pane_alone)
+{
+	args_t args = { };
+	char *argv[] = { "vifm", "--right", "--select", "/photos/c.png", NULL };
+
+	args_parse(&args, ARRAY_LEN(argv) - 1U, argv, "/");
+
+	assert_string_equal("", args.lwin_path);
+	assert_string_equal("/photos/c.png", args.rwin_path);
+	assert_false(args.rwin_handle);
+
+	args_free(&args);
+}
+
+TEST(pane_option_applies_to_one_path)
+{
+	args_t args = { };
+	char *argv[] = { "vifm", "--right", "/photos", "--select", "/notes", NULL };
+
+	args_parse(&args, ARRAY_LEN(argv) - 1U, argv, "/");
+
+	assert_string_equal("/notes", args.lwin_path);
+	assert_false(args.lwin_handle);
+	assert_string_equal("/photos", args.rwin_path);
+	assert_true(args.rwin_handle);
+
+	args_free(&args);
+}
+
+TEST(explicit_pane_takes_precedence_over_path_order)
+{
+	args_t args = { };
+	char *argv[] = { "vifm", "/first", "--left", "/new", NULL };
+
+	args_parse(&args, ARRAY_LEN(argv) - 1U, argv, "/");
+
+	assert_string_equal("/new", args.lwin_path);
+	assert_string_equal("", args.rwin_path);
+
+	args_free(&args);
+}
+
+TEST(directory_picker_has_its_own_pane)
+{
+	args_t args = { };
+	char *argv[] = { "vifm", "--right", "--choose-dir", "-", "/notes", NULL };
+
+	args_parse(&args, ARRAY_LEN(argv) - 1U, argv, "/");
+
+	assert_string_equal("-", args.chosen_dir_out);
+	assert_true(args.chosen_dir_view == &rwin);
+	assert_string_equal("/notes", args.lwin_path);
+	assert_string_equal("", args.rwin_path);
+
+	args_free(&args);
+}
+
 TEST(dash_is_accepted)
 {
 	args_t args = { };
@@ -109,6 +167,7 @@ TEST(can_output_choice_on_stdout)
 	args_parse(&args, ARRAY_LEN(argv) - 1U, argv, "/");
 	assert_string_equal("-", args.chosen_files_out);
 	assert_string_equal("-", args.chosen_dir_out);
+	assert_true(args.chosen_dir_view == NULL);
 	args_free(&args);
 }
 

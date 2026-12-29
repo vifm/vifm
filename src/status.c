@@ -205,6 +205,7 @@ load_def_values(status_t *stats, config_t *config)
 	stats->choose_one = 0;
 	update_string(&stats->chosen_files_out, NULL);
 	update_string(&stats->chosen_dir_out , NULL);
+	stats->chosen_dir_view = NULL;
 	(void)replace_string(&stats->output_delimiter, "\n");
 
 	update_string(&stats->on_choose, NULL);
@@ -320,9 +321,10 @@ stats_set_chosen_files_out(const char output[])
 }
 
 void
-stats_set_chosen_dir_out(const char output[])
+stats_set_chosen_dir_out(const char output[], const view_t *view)
 {
 	(void)replace_string(&curr_stats.chosen_dir_out, output);
+	curr_stats.chosen_dir_view = view;
 }
 
 void

@@ -104,6 +104,9 @@
 	Added 'desktopfiles' option to control whether Vifm looks up file handlers
 	in .desktop files.  Patch by Andrew Savchenko.
 
+	Added --left and --right to specify a pane for a path, --select or
+	--choose-dir.
+
 	Updated utf8proc to v2.12.0.
 
 	Made documentation on which :commands can have comments a bit more
@@ -387,6 +390,8 @@
 	of the home directory as being inside of it ("/home/username" turned into
 	"~name" when home directory is "/home/user").  Patch by Amal
 	Saidov (a.k.a. amalsaidov).
+
+	Fixed displaying long paths in a custom view in a narrow pane.
 
 0.14-beta to 0.14 (2025-02-08)
 
