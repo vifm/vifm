@@ -158,6 +158,20 @@ TEST(left_kill)
 	assert_wstring_equal(L"", stats->line);
 }
 
+TEST(word_kill)
+{
+	(void)vle_keys_exec_timed_out(L"aa ++ ");
+
+	(void)vle_keys_exec_timed_out(WK_C_w);
+	assert_wstring_equal(L"aa ", stats->line);
+	(void)vle_keys_exec_timed_out(WK_C_w);
+	assert_wstring_equal(L"", stats->line);
+	(void)vle_keys_exec_timed_out(WK_C_w);
+	assert_wstring_equal(L"", stats->line);
+	assert_int_equal(0, stats->index);
+	assert_int_equal(0, stats->len);
+}
+
 TEST(moving_cursor)
 {
 	(void)vle_keys_exec_timed_out(L"abc");

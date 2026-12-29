@@ -388,6 +388,8 @@
 	"~name" when home directory is "/home/user").  Patch by Amal
 	Saidov (a.k.a. amalsaidov).
 
+	Fixed Ctrl-W at the start of command-line reading memory before it.
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.

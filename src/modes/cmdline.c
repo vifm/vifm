@@ -2265,7 +2265,8 @@ cmd_ctrl_w(key_info_t key_info, keys_info_t *keys_info)
 		input_stat.curs_pos -= esc_wcwidth(input_stat.line[input_stat.index - 1]);
 		input_stat.index--;
 	}
-	if(iswalnum(input_stat.line[input_stat.index - 1]))
+	if(input_stat.index > 0 &&
+			iswalnum(input_stat.line[input_stat.index - 1]))
 	{
 		while(input_stat.index > 0 &&
 				iswalnum(input_stat.line[input_stat.index - 1]))
