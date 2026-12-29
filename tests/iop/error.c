@@ -41,6 +41,37 @@ TEST(file_copy_errors_are_detected_and_preserved, IF(regular_unix_user))
 	delete_test_file(SANDBOX_PATH "/file");
 }
 
+/* Creating symbolic links on Windows requires administrator rights. */
+TEST(symlink_copy_errors_are_handled_like_those_of_files, IF(not_windows))
+{
+	io_args_t args = {
+		.arg1.src = SANDBOX_PATH "/link",
+		.arg2.dst = SANDBOX_PATH "/no-such-dir/link",
+
+		.result.errors = IOE_ERRLST_INIT,
+		.result.errors_cb = &handle_errors,
+	};
+
+	assert_success(make_symlink("target", SANDBOX_PATH "/link"));
+
+	/* The callback must be called only once. */
+	retry_count = -1;
+	assert_int_equal(IO_RES_SKIPPED, iop_cp(&args));
+	assert_int_equal(-2, retry_count);
+	assert_int_equal(1, args.result.errors.error_count);
+	ioe_errlst_free(&args.result.errors);
+	ioe_errlst_init(&args.result.errors);
+
+	/* There are two retry requests, but only one error in the log. */
+	retry_count = 2;
+	assert_int_equal(IO_RES_ABORTED, iop_cp(&args));
+	assert_int_equal(0, retry_count);
+	assert_int_equal(1, args.result.errors.error_count);
+	ioe_errlst_free(&args.result.errors);
+
+	delete_test_file(SANDBOX_PATH "/link");
+}
+
 TEST(file_removal_error_is_reported_and_logged_once)
 {
 	io_args_t args = {

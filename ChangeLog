@@ -388,6 +388,11 @@
 	"~name" when home directory is "/home/user").  Patch by Amal
 	Saidov (a.k.a. amalsaidov).
 
+	Fixed failure to copy a symbolic link being treated as a success when
+	'syscalls' is on.  Undoing a move or restoring from trash could lose the
+	link and "abort" on an error didn't stop copying (a regression since
+	v0.12.1-beta).
+
 0.14-beta to 0.14 (2025-02-08)
 
 	Improved documentation on zh/zl menu keys a bit.
