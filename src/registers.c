@@ -309,6 +309,25 @@ regs_clear(int reg_name)
 }
 
 void
+regs_remove(int reg_name, const char file[])
+{
+	reg_t *const reg = reg_from_name(reg_name);
+	if(reg == NULL)
+	{
+		return;
+	}
+
+	/* Not using find_in_reg(), because regs_rename_contents() can break the
+	 * order. */
+	const int pos = string_array_pos(reg->files, reg->nfiles, file);
+	if(pos >= 0)
+	{
+		update_string(&reg->files[pos], NULL);
+		regs_pack(reg_name);
+	}
+}
+
+void
 regs_pack(int reg_name)
 {
 	int j, i;
