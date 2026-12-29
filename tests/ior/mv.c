@@ -443,6 +443,24 @@ TEST(error_on_move_preserves_source_file, IF(regular_unix_user))
 	delete_dir(SANDBOX_PATH "/ro");
 }
 
+TEST(error_on_move_preserves_source_symlink, IF(regular_unix_user))
+{
+	/* No list of errors, like on undoing an operation. */
+	io_args_t args = {
+		.arg1.src = SANDBOX_PATH "/link",
+		.arg2.dst = SANDBOX_PATH "/ro/link",
+	};
+
+	assert_success(make_symlink("target", SANDBOX_PATH "/link"));
+	create_empty_dir(SANDBOX_PATH "/ro");
+	assert_success(chmod(SANDBOX_PATH "/ro", 0500));
+
+	assert_int_equal(IO_RES_FAILED, ior_mv(&args));
+
+	delete_file(SANDBOX_PATH "/link");
+	delete_dir(SANDBOX_PATH "/ro");
+}
+
 static IoErrCbResult
 ignore_errors(struct io_args_t *args, const ioe_err_t *err)
 {

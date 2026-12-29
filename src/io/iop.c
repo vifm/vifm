@@ -385,15 +385,11 @@ iop_cp_internal(io_args_t *args)
 			return IO_RES_FAILED;
 		}
 
-		IoRes result = iop_ln(&ln_args);
+		/* Not calling iop_ln() because iop_cp() already handles errors and the user
+		 * would be asked about the same error twice. */
+		IoRes result = iop_ln_internal(&ln_args);
 		args->result = ln_args.result;
-
-		if(result == IO_RES_FAILED)
-		{
-			(void)ioe_errlst_append(&args->result.errors, src, IO_ERR_UNKNOWN,
-					"Failed to make symbolic link");
-		}
-		return IO_RES_SUCCEEDED;
+		return result;
 	}
 
 	if(is_dir(src))
