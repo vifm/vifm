@@ -150,5 +150,43 @@ TEST(line_erasure_sequence_is_eaten_commas)
 	assert_int_equal(0, screen_width);
 }
 
+#ifndef _WIN32
+
+TEST(width_of_wide_char_does_not_depend_on_what_follows_it, IF(utf8_locale))
+{
+	size_t screen_width;
+	const char *str = strchar2str("\xe6\xbc\xa2\xff", 0, &screen_width);
+	assert_string_equal("\xe6\xbc\xa2", str);
+	assert_int_equal(2, screen_width);
+}
+
+TEST(invalid_bytes_are_expanded, IF(utf8_locale))
+{
+	size_t screen_width;
+
+	/* Invalid byte. */
+	assert_string_equal("~?", strchar2str("\xff", 0, &screen_width));
+	assert_int_equal(2, screen_width);
+
+	/* Incomplete character. */
+	assert_string_equal("M-f", strchar2str("\xe6\xbc", 0, &screen_width));
+	assert_int_equal(3, screen_width);
+	assert_string_equal("~@", strchar2str("\x80", 0, &screen_width));
+	assert_int_equal(2, screen_width);
+
+	/* Surrogate. */
+	assert_string_equal("M-m", strchar2str("\xed\xa0\x80", 0, &screen_width));
+	assert_int_equal(3, screen_width);
+
+	/* Overlong encoding. */
+	assert_string_equal("M-@", strchar2str("\xc0\x80", 0, &screen_width));
+	assert_int_equal(3, screen_width);
+
+	assert_string_equal("^?", strchar2str("\x7f", 0, &screen_width));
+	assert_int_equal(2, screen_width);
+}
+
+#endif
+
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */
 /* vim: set cinoptions+=t0 filetype=c : */

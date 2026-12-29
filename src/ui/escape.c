@@ -23,14 +23,19 @@
 #include <curses.h>
 
 #include <assert.h> /* assert() */
-#include <ctype.h> /* iscntrl() isdigit() */
+#include <ctype.h> /* isdigit() */
 #include <stddef.h> /* NULL size_t */
-#include <stdlib.h> /* free() malloc() realloc() strtol() */
+#include <stdio.h> /* snprintf() */
+#include <stdlib.h> /* free() malloc() mblen() mbstowcs() realloc()
+                       strtol() */
 #include <string.h> /* memcpy() memset() strchr() strcpy() strdup() strlen()
                        strncpy() */
+#include <wchar.h> /* wchar_t */
+#include <wctype.h> /* iswprint() */
 
 #include "../cfg/config.h"
 #include "../compat/reallocarray.h"
+#include "../utils/macros.h"
 #include "../utils/test_helpers.h"
 #include "../utils/str.h"
 #include "../utils/utf8.h"
@@ -55,6 +60,8 @@ static void esc_state_process_attr(esc_state *state, int n);
 static void esc_state_set_attr(esc_state *state, int n);
 TSTATIC const char * strchar2str(const char str[], int pos,
 		size_t *screen_width);
+static size_t get_char_len(const char str[]);
+static int is_printable_byte(unsigned char c);
 
 /* Escape sequence which starts block of highlighted symbols. */
 static const char INV_START[] = "\033[7,1m";
@@ -225,11 +232,11 @@ add_pattern_highlights(const char line[], size_t len, const char no_esc[],
 			                  : correct_offset(line, offsets, no_esc_pos);
 			/* Number of characters to copy from the line string. */
 			const int len = (match.rm_so == 0)
-			              ? utf8_chrw(no_esc)
+			              ? get_char_len(no_esc)
 			              : correct_offset(line, offsets, match.rm_so + 1) - esc_pos;
 			strncpy(next, line + esc_pos, len);
 			next += len;
-			no_esc_pos += utf8_chrw(&no_esc[no_esc_pos]);
+			no_esc_pos += get_char_len(&no_esc[no_esc_pos]);
 		}
 		else
 		{
@@ -277,7 +284,7 @@ correct_offset(const char line[], const int offsets[], size_t offset)
 {
 	assert(offset != 0U && "Offset has to be greater than zero.");
 	const int prev_offset = offsets[offset - 1];
-	const size_t char_width = utf8_chrw(line + prev_offset);
+	const size_t char_width = get_char_len(line + prev_offset);
 	return prev_offset + char_width;
 }
 
@@ -345,54 +352,74 @@ esc_print_line(const char line[], WINDOW *win, int column, int row,
 {
 	const char *curr = line;
 	size_t pos = 0U;
-	checked_wmove(win, row, column);
+	max_width = MAX(max_width, 0);
+
+	/* Marks positions taken by right halves of double-width characters. */
+	char right_half[max_width + 1];
+	memset(right_half, 0, sizeof(right_half));
 
 	/* Attributes are set at the beginning of each line and after state change. */
 	apply_state(win, state);
 
 	while(pos <= (size_t)max_width && *curr != '\0')
 	{
+		if(*curr == '\b')
+		{
+			pos -= (pos > 0U);
+			++curr;
+			continue;
+		}
+
+		/* Printing over a half of a character makes terminal and curses disagree
+		 * about contents of the line, replace the whole character instead. */
+		if(*curr != '\033')
+		{
+			pos -= right_half[pos];
+		}
+
 		size_t screen_width;
 		const char *const char_str = strchar2str(curr, pos, &screen_width);
+		const size_t start = pos;
 		pos += screen_width;
-		if(pos <= (size_t)max_width)
+		if(pos > (size_t)max_width)
 		{
-			if(!dry_run || screen_width == 0)
-			{
-				/* Compute real screen width by how much cursor was moved.  Sometimes
-				 * character width differs from what it should be. */
-				int old_x = getcurx(win);
-
-				print_char_esc(win, char_str, state);
-
-				int new_x = getcurx(win);
-				if(new_x < old_x)
-				{
-					new_x += getmaxx(win);
-				}
-				pos += (new_x - old_x) - screen_width;
-			}
-
-			if(*curr == '\b')
-			{
-				if(!dry_run)
-				{
-					int y, x;
-					getyx(win, y, x);
-					if(x > 0)
-					{
-						checked_wmove(win, y, x - 1);
-					}
-				}
-
-				if(pos > 0)
-				{
-					pos--;
-				}
-			}
-
-			curr += get_char_width_esc(curr);
+			break;
 		}
+
+		if(*curr == '\033')
+		{
+			print_char_esc(win, char_str, state);
+		}
+		/* A zero-width character is added to the cell on the left of the cursor.
+		 * That's a wrong one at the start of a line and in the bottom right corner
+		 * of a window, which the cursor can't leave. */
+		else if(!dry_run && pos != 0U &&
+				!(column + (int)start == getmaxx(win) && getcury(win) == row))
+		{
+			/* After the last column the cursor is already on the next line. */
+			if(column + (int)start < getmaxx(win))
+			{
+				checked_wmove(win, row, column + start);
+			}
+			print_char_esc(win, char_str, state);
+
+			/* Sometimes character width differs from what it should be, so use
+			 * position of the cursor unless it's on the next line or can't move past
+			 * the last column. */
+			if(getcury(win) == row && getcurx(win) != getmaxx(win) - 1)
+			{
+				pos = getcurx(win) - column;
+			}
+		}
+
+		if(pos > start && pos <= (size_t)max_width)
+		{
+			memset(&right_half[start], 0, pos - start + 1U);
+			right_half[start + 1U] = (pos - start == 2U)
+			                      && vifm_wcwidth(get_first_wchar(char_str)) == 2;
+		}
+
+		curr += get_char_width_esc(curr);
 	}
 	*printed = pos;
 
@@ -420,7 +447,7 @@ get_char_width_esc(const char str[])
 {
 	if(*str != '\033')
 	{
-		return utf8_chrw(str);
+		return get_char_len(str);
 	}
 
 	/* Skip prefix. */
@@ -733,22 +760,12 @@ strchar2str(const char str[], int pos, size_t *screen_width)
 {
 	static char buf[128];
 
-	const size_t char_width = utf8_chrw(str);
-	if(char_width != 1 || (unsigned char)str[0] >= (unsigned char)' ')
+	const size_t char_len = get_char_len(str);
+	const unsigned char c = str[0];
+	if(char_len != 1 || is_printable_byte(c))
 	{
-		if(char_width == 1 && (size_t)str[0] >= 0x80 && (size_t)str[0] < 0x100)
-		{
-			const char *name = keyname((unsigned char)str[0]);
-			if(name != NULL)
-			{
-				strcpy(buf, name);
-				*screen_width = strlen(name);
-				return buf;
-			}
-		}
-
-		memcpy(buf, str, char_width);
-		buf[char_width] = '\0';
+		memcpy(buf, str, char_len);
+		buf[char_len] = '\0';
 		*screen_width = vifm_wcwidth(get_first_wchar(str));
 	}
 	else if(str[0] == '\n')
@@ -786,21 +803,53 @@ strchar2str(const char str[], int pos, size_t *screen_width)
 		}
 		*screen_width = 0;
 	}
-	else if(iscntrl((unsigned char)str[0]))
-	{
-		buf[0] = '^';
-		buf[1] = str[0] ^ 64;
-		buf[2] = '\0';
-		*screen_width = 2;
-	}
 	else
 	{
-		/* XXX: is this code completely unreachable? */
-		buf[0] = str[0];
-		buf[1] = '\0';
-		*screen_width = 1;
+		/* This is how curses prints most of such bytes, but their width has to be
+		 * known in advance.  Not using unctrl(), because it can return bytes >=
+		 * 0xa0 as is. */
+		const char *const prefix = (c < 0x80) ? "^"
+		                         : (c < 0xa0 || c == 0xff) ? "~" : "M-";
+		const int low = (prefix[0] == 'M') ? (c & 0x7f) : ((c & 0x7f) ^ 0x40);
+		snprintf(buf, sizeof(buf), "%s%c", prefix, low);
+		*screen_width = strlen(buf);
 	}
 	return buf;
+}
+
+/* Determines length of the leading character of the string according to current
+ * locale.  Returns number of bytes, which is one for an invalid character and
+ * zero for an empty string. */
+static size_t
+get_char_len(const char str[])
+{
+#ifndef _WIN32
+	/* This is faster, and mblen() can return 2 for two letters in locales where
+	 * the second one could have been a combining character. */
+	if((unsigned char)str[0] < 0x80)
+	{
+		return (str[0] != '\0');
+	}
+
+	const int len = mblen(str, MB_CUR_MAX);
+	return (len == -1 ? 1 : len);
+#else
+	return utf8_chrw(str);
+#endif
+}
+
+/* Checks whether a byte is a printable character on its own.  Returns non-zero
+ * if so, otherwise zero is returned. */
+static int
+is_printable_byte(unsigned char c)
+{
+#ifndef _WIN32
+	const char str[] = { c, '\0' };
+	wchar_t wc[2];
+	return mbstowcs(wc, str, ARRAY_LEN(wc)) == 1U && iswprint(wc[0]);
+#else
+	return (c >= ' ');
+#endif
 }
 
 /* vim: set tabstop=2 softtabstop=2 shiftwidth=2 noexpandtab cinoptions-=(0 : */
