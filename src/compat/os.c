@@ -272,7 +272,7 @@ os_stat(const char path[], struct stat *buf)
 	HANDLE hfile;
 	struct _stat st;
 	wchar_t *const utf16_path = utf8_to_utf16(path);
-	const int result = _wstat(utf16_path, &st);
+	int result = _wstat(utf16_path, &st);
 
 	memset(buf, 0, sizeof(*buf));
 	buf->st_dev = st.st_dev;
@@ -293,7 +293,6 @@ os_stat(const char path[], struct stat *buf)
 	hfile = CreateFileW(utf16_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
 			OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
 			NULL);
-	free(utf16_path);
 	if(hfile != INVALID_HANDLE_VALUE)
 	{
 		FILETIME ctime, atime, mtime;
@@ -305,7 +304,16 @@ os_stat(const char path[], struct stat *buf)
 		}
 		CloseHandle(hfile);
 	}
+	else if(GetLastError() == ERROR_FILE_NOT_FOUND)
+	{
+		/* _wstat() can succeed for "file:stream" without such a stream, because
+		 * GetFileInformationByName() does so, e.g. for an empty file that hasn't
+		 * been opened since its volume was flushed. */
+		errno = ENOENT;
+		result = -1;
+	}
 
+	free(utf16_path);
 	return result;
 }
 
