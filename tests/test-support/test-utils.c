@@ -978,7 +978,10 @@ reset_timestamp(const char path[])
 	assert_true(file != INVALID_HANDLE_VALUE);
 	if(file != INVALID_HANDLE_VALUE)
 	{
-		FILETIME time = { 1, 0 };
+		/* 1980-01-01.  stat() of MSVCRT fails for files with dates before 1970.  This
+		 * includes creation time, which Windows also gives to a new file if one with
+		 * the same name was removed less than 15 seconds ago. */
+		FILETIME time = { 0xe1d58000, 0x01a8e79f };
 		assert_true(SetFileTime(file, &time, &time, &time));
 		CloseHandle(file);
 	}

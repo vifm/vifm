@@ -186,7 +186,15 @@ path_exists_internal(const char path[], const char filename[], int deref)
 	if(!deref)
 	{
 		struct stat st;
-		return os_lstat(full, &st) == 0;
+		if(os_lstat(full, &st) == 0)
+		{
+			return 1;
+		}
+#ifndef _WIN32
+		return 0;
+#endif
+		/* On Windows stat() of MSVCRT fails for files with dates before 1970, but
+		 * access() doesn't and it also doesn't follow symbolic links. */
 	}
 	return os_access(full, F_OK) == 0;
 }
